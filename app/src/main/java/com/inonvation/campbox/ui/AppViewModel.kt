@@ -134,11 +134,10 @@ class AppViewModel(
         )
     }
 
-    private val signInRunner = SignInRunner({ repository.localToken() }, context) { deviceId }
-
-    // 与主客户端共享的稳定设备标识（模拟官方 OAID，登录/请求/签到统一使用）；
-    // lazy 保证 resetDeviceId() 之后的请求取到的是新标识
-    private val deviceId by lazy { DeviceIdProvider.deviceId(context) }
+    // 签到请求每次现读设备标识：重置后必须立即用新 ID，不能缓存旧值（设备维度风控）
+    private val signInRunner = SignInRunner({ repository.localToken() }, context) {
+        DeviceIdProvider.deviceId(context)
+    }
 
     // ── 校园网认证 ──
     private val campusNetStore by lazy { CampusNetStore(context) }
@@ -817,12 +816,22 @@ class AppViewModel(
     fun dismissResetDeviceIdConfirm() { _state.update { it.copy(showResetDeviceIdConfirm = false) } }
 
     /**
-     * 重置设备标识并退出登录：标识只增改不清，账号状态由 logout() 统一清空。
-     * 旧 token 与旧标识绑定已不可用，保留只会导致后续请求报「未登录」。
+     * 重置设备标识并退出登录。与 logout() 的区别：账单历史保留——
+     * 弹窗文案向用户承诺了这一点，且历史里的待确认订单要靠它补查账单。
+     * 旧 token 与旧标识绑定已不可用，清登录状态但不销毁本地记录。
      */
     fun resetDeviceId() {
         DeviceIdProvider.reset(context)
-        authController.logout()
+        unlockJob?.cancel()
+        repository.clearToken()
+        repository.savePhone("")
+        _state.update {
+            it.copy(
+                hasToken = false, phone = "", code = "",
+                balance = null, devices = emptyList(),
+                unlocking = false, unlockElapsedSeconds = 0,
+            )
+        }
         showToast("设备标识已重置，请重新登录")
     }
 

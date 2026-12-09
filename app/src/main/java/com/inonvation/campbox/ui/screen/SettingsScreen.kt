@@ -275,15 +275,18 @@ fun SettingsScreen(state: AppUiState, vm: AppViewModel) {
                         onCheckedChange = { vm.toggleAutoSignIn() },
                         hapticEnabled = state.hapticEnabled,
                     )
-                    Spacer(Modifier.height(12.dp))
-                    HorizontalDivider()
-                    Spacer(Modifier.height(12.dp))
-                    ClickableRow(
-                        title = "重置设备标识",
-                        subtitle = "登录被限制或提示设备异常时重试",
-                        onClick = { vm.showResetDeviceIdConfirm() },
-                        hapticEnabled = state.hapticEnabled,
-                    )
+                    // 未登录时无会话可换，重置入口只在登录后出现
+                    if (state.hasToken) {
+                        Spacer(Modifier.height(Spacings.md))
+                        HorizontalDivider()
+                        Spacer(Modifier.height(Spacings.md))
+                        ClickableRow(
+                            title = "重置设备标识",
+                            subtitle = "登录被限制或提示设备异常时重试",
+                            onClick = { vm.showResetDeviceIdConfirm() },
+                            hapticEnabled = state.hapticEnabled,
+                        )
+                    }
                 }
             }
 
