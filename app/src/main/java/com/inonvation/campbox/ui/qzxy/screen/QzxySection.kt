@@ -72,7 +72,7 @@ private enum class ShowerPhase { Guest, Unbound, Bound, Starting, Stopping, Runn
 /**
  * 主页"洗澡"区块（趣智校园），与开水卡统一骨架：
  * 设备行（点设备名换设备）→ 状态区（原地切换）→ 按钮行（主按钮原地换字）。
- * 蓝牙款设备（communicationTypeId == 0）服务器无法远程开阀，只提示不支持。
+ * 蓝牙款设备（communicationTypeId == 0）服务器无法远程开阀，走手机蓝牙直连（QzxyBtClient）。
  */
 @Composable
 fun QzxyShowerSection(state: AppUiState, vm: AppViewModel, haptic: HapticFeedback) {
@@ -413,7 +413,7 @@ private fun QzxyBoundInfo(q: QzxyUiState) {
         bluetoothDevice -> {
             Spacer(Modifier.height(Spacings.xs))
             Text(
-                "蓝牙款请在设备旁开启蓝牙，或点「使用码」在机身输入。",
+                "蓝牙款由手机直连开阀：请在设备旁打开手机蓝牙后点「开始洗澡」。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -693,14 +693,14 @@ private fun QzxyErrorDetailDialog(q: QzxyUiState, onDismiss: () -> Unit) {
                 if (bluetoothDevice) {
                     Spacer(Modifier.height(Spacings.sm))
                     Text(
-                        "已确认该设备为蓝牙款：服务器无法远程开阀，本版本暂未支持手机蓝牙直控。请改用官方 App 开启，或在热水器键盘上输入使用码。",
+                        "该设备为蓝牙款：App 通过手机蓝牙直连开阀，请确认手机蓝牙已打开、人与热水器在同一房间（蓝牙穿墙能力弱），然后重试。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else if (offlineHint) {
                     Spacer(Modifier.height(Spacings.sm))
                     Text(
-                        "「设备不在线」指热水器没连上趣智服务器，与手机蓝牙无关。请确认热水器已通电、已联网，稍后可重试；也可用官方 App 试开同一台设备对比。",
+                        "「设备不在线」指热水器没连上趣智服务器（蓝牙款设备与服务器无关，不受此影响）。请确认热水器已通电、已联网，稍后可重试；也可用官方 App 试开同一台设备对比。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
