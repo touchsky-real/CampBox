@@ -24,8 +24,9 @@ internal suspend fun settleWaterBill(
     requestTimeoutMillis: Long = 5_000,
     stopOnTokenExpired: Boolean = false,
 ): Pair<String, OrderDetailData?> {
-    // 官方 PayStateAct 在出账前会主动调 order/sync 催促结算（失败 1 秒后重试，最多 10 次）。
-    // 这里随详情轮询持续补发，总数同样不超过 10 次。
+    // 官方 PayStateAct 在出账前会主动调 order/sync 催促结算（1 秒节奏，最多 10 次）。
+    // 这里随详情轮询补发：实际节奏跟随 retryMillis（1.5s），有效次数被 detailAttempts 封顶，
+    // syncAttempts=10 仅作生产路径的上限保护（补查路径 detailAttempts 更大时会先触顶）。
     val syncAttempts = 10
     var syncUsed = 0
 

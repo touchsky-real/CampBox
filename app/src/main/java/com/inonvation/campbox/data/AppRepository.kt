@@ -429,12 +429,13 @@ class AppRepository(
         var repaired = 0
         for (item in targets) {
             if (localToken() != token) break
-            if (orderHistory().none { it == item }) continue
+            // 按 orderNo 判存在：请求期间字段可能被回填更新，全字段比较会把旧快照误判为新条目造成双计
+            if (orderHistory().none { it.orderNo == item.orderNo }) continue
             try {
                 val updated = repairOne(item, token)
                 // 请求期间可能已退出账号、清空历史或完成本单，旧快照不能重新写回。
                 if (localToken() != token) break
-                if (updated != null && orderHistory().any { it == item }) {
+                if (updated != null && orderHistory().any { it.orderNo == item.orderNo }) {
                     orderHistoryStore.add(updated)
                     repaired++
                     onRepaired(updated)
@@ -458,7 +459,10 @@ class AppRepository(
         )
         if (detail == null) return null
         if (!detail.hasBillAmount()) return null // 账单还没出，下次启动再试
-        val originPrice = detail.tradeOrderItem.first().originPrice!!
+        // hasBillAmount 只保证首项金额非负可解析；显式判空防契约破坏后被空 catch 静默吞掉
+        val originPrice = detail.tradeOrderItem.firstOrNull()?.originPrice?.takeIf {
+            it.isNotBlank() && it.toBigDecimalOrNull() != null
+        } ?: return null
         val usedPoints = detail.promotionList.firstOrNull { it.promotionType == 8 }
             ?.discountAmount?.toBigDecimalOrNull()?.signum() == 1
         return item.copy(
@@ -500,12 +504,14 @@ class AppRepository(
         throw UnlockException(diagnosis.primaryReason, diagnosis, original)
     }
 
-    // 服务端以消息文本区分风控拦截（如"未实名认证"、"积分风控拦截"），无专用错误码
+    // 服务端以消息文本区分风控拦截（如"未实名认证"、"积分风控拦截"），无专用错误码。
+    // 「认证」单独出现多为校园网/实名认证语境之外的成功文案，故要求与「未」「失败」同现才判为风控。
     private fun Throwable.isPointsRiskError(): Boolean {
         if (this is TokenExpiredException || this is NotLoggedInException) return false
         if (this is LocationUnavailableException) return false
         val msg = message ?: return false
-        return msg.contains("实名") || msg.contains("认证") || msg.contains("风控") ||
+        return msg.contains("实名") || msg.contains("风控") ||
+            msg.contains("认证") && (msg.contains("未") || msg.contains("失败") || msg.contains("拦截")) ||
             msg.contains("积分") && (msg.contains("拦截") || msg.contains("风险"))
     }
 

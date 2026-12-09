@@ -107,9 +107,9 @@ class QuickLinkStore(private val context: Context) {
 
     fun saveIcon(index: Int, sourceUri: Uri): Boolean {
         return try {
-            val inputStream = context.contentResolver.openInputStream(sourceUri) ?: return false
-            val bitmap = BitmapFactory.decodeStream(inputStream)
-            inputStream.close()
+            val bitmap = context.contentResolver.openInputStream(sourceUri)?.use { inputStream ->
+                BitmapFactory.decodeStream(inputStream)
+            } ?: return false
 
             // 压缩到合理大小（128x128）
             val scaled = Bitmap.createScaledBitmap(bitmap, 128, 128, true)

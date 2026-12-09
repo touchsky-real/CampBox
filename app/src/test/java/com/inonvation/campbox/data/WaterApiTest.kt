@@ -104,4 +104,12 @@ class WaterApiTest {
         assertEquals(6, status.status)
         assertNull(status.amount)
     }
+
+    @Test fun `结算触发按官方字段编码订单号与支付方式`() = runTest {
+        responseJson = """{"code":0,"data":{"code":"0","messageId":"m1"}}"""
+        val sync = api.orderSync(orderNo = "order-1", payType = "2", token = "test-token").requireData()
+        assertEquals("/order/sync", request.url.encodedPath)
+        assertEquals(mapOf("orderNo" to "order-1", "payType" to "2", "token" to "test-token"), form())
+        assertEquals("0", sync.code)
+    }
 }
