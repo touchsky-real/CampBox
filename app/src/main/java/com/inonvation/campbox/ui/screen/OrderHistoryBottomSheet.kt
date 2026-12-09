@@ -1,4 +1,4 @@
-﻿package com.inonvation.campbox.ui.screen
+package com.inonvation.campbox.ui.screen
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -94,12 +94,22 @@ fun OrderHistoryBottomSheet(
             Spacer(Modifier.height(Spacings.sm))
 
             if (orders.isEmpty()) {
-                Text(
-                    "暂无历史订单",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Column(
                     modifier = Modifier.padding(vertical = 32.dp).fillMaxWidth(),
-                )
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        "暂无历史订单",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(Spacings.sm))
+                    Text(
+                        "接水完成后订单会自动记录在这里",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    )
+                }
             } else {
                 val groupedOrders = remember(orders) { groupOrdersByDate(orders) }
 
@@ -171,11 +181,11 @@ private fun OrderCard(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 未确认的订单不能显示已完成图标。
+            // 未确认的订单不能显示已完成图标；颜色之外用图标形状区分状态
             Icon(
-                if (item.usageConfirmed) Icons.Outlined.CheckCircleOutline else Icons.Outlined.Info,
-                contentDescription = null,
-                tint = if (item.usageConfirmed) LogColors.success else MaterialTheme.colorScheme.primary,
+                if (item.usageConfirmed && item.originPrice != "-") Icons.Outlined.CheckCircleOutline else Icons.Outlined.Info,
+                contentDescription = if (item.usageConfirmed && item.originPrice != "-") "已完成" else "待确认",
+                tint = if (item.usageConfirmed && item.originPrice != "-") LogColors.success else MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(16.dp)
             )
             Spacer(Modifier.width(Spacings.sm))
@@ -186,13 +196,22 @@ private fun OrderCard(
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f)
             )
-            // Price
-            Text(
-                text = if (!item.usageConfirmed) "状态待确认" else if (item.originPrice == "-") "账单待确认" else "¥${item.originPrice}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(end = 4.dp)
-            )
+            // Price：右对齐 + 等宽加粗，金额一眼可读；待确认时退为次要样式
+            if (!item.usageConfirmed || item.originPrice == "-") {
+                Text(
+                    text = if (!item.usageConfirmed) "状态待确认" else "账单待确认",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    text = "¥${item.originPrice}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             // Expand icon
             Icon(
                 imageVector = if (isExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,

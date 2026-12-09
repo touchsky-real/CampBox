@@ -1,4 +1,4 @@
-﻿package com.inonvation.campbox.ui.screen
+package com.inonvation.campbox.ui.screen
 
 import android.Manifest
 import android.content.Intent
@@ -84,6 +84,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -226,7 +227,7 @@ fun SimpleScreen(state: AppUiState, vm: AppViewModel, onPickIcon: ((Int) -> Unit
                     item { AccountStripRow(state, vm, haptic) }
 
                     // 开水
-                    item { SectionLabel("开水", subtitle = "饮水机服务来自「胖乖生活」，用胖乖账号计费，积分可抵扣水费") }
+                    item { SectionLabel("开水", subtitle = "胖乖生活账号计费，积分可抵扣") }
                     item {
                         WaterCard(
                             state = state,
@@ -243,11 +244,11 @@ fun SimpleScreen(state: AppUiState, vm: AppViewModel, onPickIcon: ((Int) -> Unit
                 }
 
                 // 校园网
-                item { SectionLabel("校园网", subtitle = "学校 Dr.COM 上网认证，用学号登录，与胖乖、趣智校园账号互不相关") }
+                item { SectionLabel("校园网", subtitle = "学号认证上网，与胖乖、趣智账号无关") }
                 item { CampusNetCard(state, vm, haptic) }
 
                 // 洗澡（趣智校园）
-                item { SectionLabel("洗澡", subtitle = "宿舍淋浴服务来自「趣智校园」，需另注册趣智账号，与胖乖无关") }
+                item { SectionLabel("洗澡", subtitle = "趣智校园账号，宿舍淋浴") }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(Spacings.sm)) {
                         if (state.qzxy.loggedIn) QzxyAccountActions(state.qzxy, vm)
@@ -332,7 +333,26 @@ fun SimpleScreen(state: AppUiState, vm: AppViewModel, onPickIcon: ((Int) -> Unit
             text = {
                 Column {
                     successResult.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                    DetailRow("订单原价", if (successResult.originPrice == "-") "待确认" else "¥${successResult.originPrice}")
+                    // 金额是弹窗焦点：放大加粗 + 等宽数字
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        Text(
+                            "¥",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            if (successResult.originPrice == "-") "待确认" else com.inonvation.campbox.data.calculateWaterSpending(successResult),
+                            style = if (successResult.originPrice == "-") MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace.takeUnless { successResult.originPrice == "-" },
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     DetailRow("小票支付", if (successResult.ticketCost == "-") "未显示抵扣" else "¥${successResult.ticketCost}")
                     DetailRow("积分抵扣", when {
                         successResult.integralCost.toBigDecimalOrNull()?.signum() == 1 ->
@@ -565,10 +585,12 @@ private fun WaterCard(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
+                                // 等宽数字：秒数跳动时宽度稳定不抖动
                                 Text(
                                     formatClock(state.unlockElapsedSeconds),
                                     style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
                                 Spacer(Modifier.height(4.dp))
@@ -593,10 +615,12 @@ private fun WaterCard(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
+                                    // 价格是用户最关心的信息：放大一号并用等宽数字防抖
                                     Text(
                                         if (r.originPrice == "-") "账单待确认" else "¥${com.inonvation.campbox.data.calculateWaterSpending(r)}",
-                                        style = MaterialTheme.typography.headlineSmall,
+                                        style = MaterialTheme.typography.headlineMedium,
                                         fontWeight = FontWeight.Bold,
+                                        fontFamily = FontFamily.Monospace.takeUnless { r.originPrice == "-" },
                                         color = MaterialTheme.colorScheme.primary,
                                     )
                                     Spacer(Modifier.height(4.dp))
@@ -614,10 +638,32 @@ private fun WaterCard(
                             }
                             WaterPhase.Pending -> {
                                 val result = (contentFlow as UnlockFlowState.Pending).result
-                                Column {
-                                    Text("状态待确认", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                                    Text("账单仍在补查，请勿重复开水。", style = MaterialTheme.typography.bodySmall)
-                                    TextButton(onClick = onShowDetail) { Text("查看订单") }
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(
+                                        "状态待确认",
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        if (result.originPrice == "-") "账单仍在确认，实际费用以官方为准" else "设备已结束使用，账单确认后更新",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(successSubtitle(result), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            "订单详情 ›",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.clickable { onShowDetail() },
+                                        )
+                                    }
                                 }
                             }
                             WaterPhase.Failed -> {
@@ -675,6 +721,12 @@ private fun WaterCard(
                     modifier = Modifier.fillMaxWidth().height(44.dp),
                     shape = RoundedCornerShape(10.dp),
                 ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    )
+                    Spacer(Modifier.width(8.dp))
                     Text("开水进行中…", style = MaterialTheme.typography.titleSmall)
                 }
                 WaterPhase.Success, WaterPhase.Pending -> OutlinedButton(
@@ -912,16 +964,6 @@ private fun CampusNetCard(state: AppUiState, vm: AppViewModel, haptic: HapticFee
                 }
             }
             Spacer(Modifier.height(Spacings.xs))
-            TextButton(
-                onClick = { openWifiSettings(context) },
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-            ) {
-                Text(
-                    "没连上 Wi-Fi？打开系统 Wi-Fi 面板",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
             if (!locationGranted) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -993,7 +1035,12 @@ private fun CampusNetCard(state: AppUiState, vm: AppViewModel, haptic: HapticFee
             }
             Spacer(Modifier.height(Spacings.md))
 
-            Row(modifier = Modifier.fillMaxWidth()) {
+            // 按钮行：主操作「连接」占大头，次要操作（Wi-Fi 面板 / 网页登录 / 清除）收成同排小按钮
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacings.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Button(
                     onClick = {
                         if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1010,8 +1057,21 @@ private fun CampusNetCard(state: AppUiState, vm: AppViewModel, haptic: HapticFee
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
+                OutlinedButton(
+                    onClick = { openWifiSettings(context) },
+                    enabled = !state.campusLoggingIn,
+                    modifier = Modifier.height(44.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                ) { Text("Wi-Fi", style = MaterialTheme.typography.labelLarge) }
+                OutlinedButton(
+                    onClick = vm::openCampusPortal,
+                    enabled = !state.campusLoggingIn,
+                    modifier = Modifier.height(44.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                ) { Text("网页登录", style = MaterialTheme.typography.labelLarge) }
                 if (state.campusHasSaved) {
-                    Spacer(Modifier.width(Spacings.sm))
                     OutlinedButton(
                         onClick = {
                             if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1019,14 +1079,9 @@ private fun CampusNetCard(state: AppUiState, vm: AppViewModel, haptic: HapticFee
                         },
                         modifier = Modifier.height(44.dp),
                         shape = RoundedCornerShape(10.dp),
-                    ) {
-                        Text("清除")
-                    }
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                    ) { Text("清除", style = MaterialTheme.typography.labelLarge) }
                 }
-            }
-
-            TextButton(onClick = vm::openCampusPortal, enabled = !state.campusLoggingIn) {
-                Text("官方网页登录")
             }
 
             // 认证日志
