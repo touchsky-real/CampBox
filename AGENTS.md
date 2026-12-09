@@ -77,15 +77,16 @@ adb connect <IP>:5555          # 连接无线调试
 
 ## 参考项目：linyu（淋浴）
 
-趣智校园第三方客户端，已克隆到 `F:\参考\linyu`（GitHub: https://github.com/yehu-imei/linyu ，MIT 协议）。对接趣智校园功能前先看它：
+趣智校园第三方客户端（GitHub: https://github.com/yehu-imei/linyu ，MIT 协议；本地克隆 `F:\参考\linyu` 已删除，需要时重新 clone）。对接趣智校园功能前先看它：
 
 - `API-qzxy.md` — 趣智校园 16 个接口的逆向文档（路径、参数、响应、坑），权威参考
 - `PROJECT.md` / `开发者指南.md` — 架构、业务流程与踩坑记录
 - 合并方案与实施状态见本仓库 `docs/linyu-merge-plan.md`
 - 一期（登录/蓝牙扫描/洗澡控制/结算）已实现；二期（账单、使用码、扫码绑定、寝室绑定）与三期（MQTT、前台服务）未做
 - 该项目仅在金华职业技术大学（projectId=905）验证过，适配其他学校看其 README「适配你的学校」章节
+- 上游新进展（2026-12 核对）：v3.1.2（常用设备收藏、饮水机/跨项目账单、余额切换）与 v3.2.0（插件系统、支付宝小程序入口）未合并；PR #11 的蓝牙协议加固已比对——28 字节短状态帧 CampBox 的 `parseDeviceState` 结构本就兼容，截断包防御与结算上传完整性防护已移植
 
-**蓝牙款设备（本校关键发现，2026-09-06；蓝牙直控已于 v3.1.x 实现）**：趣智存在两套控制协议——云端 4G 款走 `/order/tcpDevice/...`（linyu 已实现），蓝牙款（`communicationTypeId=0`）需手机经典蓝牙直发指令，从不连云端，走 tcpDevice 永远报"设备不在线"。本校宿舍设备即蓝牙款，App 通过 `data/qzxy/BtProtocol.kt`（帧协议）+ `QzxyBtClient.kt`（GATT 通道）直连开阀/关阀；逆向细节见 `docs/qzxy-bt-protocol.md` 与 `docs/linyu-merge-plan.md` 第十章。
+**蓝牙款设备（本校关键发现，2026-09-06；蓝牙直控已于 v3.1.x 实现）**：趣智存在两套控制协议——云端 4G 款走 `/order/tcpDevice/...`（linyu 已实现），蓝牙款（`communicationTypeId=0`）需手机经典蓝牙直发指令，从不连云端，走 tcpDevice 永远报"设备不在线"。本校宿舍设备即蓝牙款，App 通过 `data/qzxy/QzxyBtProtocol.kt`（帧协议）+ `QzxyBtClient.kt`（GATT 通道）直连开阀/关阀；逆向细节见 `docs/qzxy-bt-protocol.md` 与 `docs/linyu-merge-plan.md` 第十章。
 
 ## 代码规范
 

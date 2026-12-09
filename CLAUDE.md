@@ -1,6 +1,6 @@
 # CampBox 速查
 
-面向太原理工大学的校园生活助手（胖乖生活开水 + 校园网认证 + 趣智校园淋浴），基于 [wzs0512/qiekj-android](https://github.com/wzs0512/qiekj-android) 重构。Jetpack Compose + Material3 UI，OkHttp 网络层，R8 全模式压缩。
+面向江西水利电力大学的校园生活助手（胖乖生活开水 + 校园网认证 + 趣智校园淋浴），基于 [wzs0512/qiekj-android](https://github.com/wzs0512/qiekj-android) 重构。Jetpack Compose + Material3 UI，OkHttp 网络层，R8 全模式压缩。校园网认证模块写死太原理工 ePortal（`drcom.tyut.edu.cn`），换校需改 `CampusNetRunner.kt` 里的域名与网关 IP。
 
 ## 首要原则
 
@@ -23,26 +23,25 @@
 ## 源码架构
 
 **包名：** `com.inonvation.campbox`
-**源码路径：** `app/src/main/java/com/inonvation/lightlife/`
+**源码路径：** `app/src/main/java/com/inonvation/campbox/`
 
 | 路径 | 职责 |
 |------|------|
 | `MainActivity.kt` | 应用入口，组装依赖，首次定位权限申请 |
 | `ui/AppUiState.kt` | 所有 UI 状态类型定义 |
-| `ui/AppViewModel.kt` | 协调层，积分任务/校园网认证/解锁流程 |
+| `ui/AppViewModel.kt` | 协调层，委托 AuthController / QzxyController / 校园网认证 / 解锁流程 |
 | `ui/auth/AuthController.kt` | 登录/Token 管理 |
 | `ui/qzxy/QzxyController.kt` | 趣智校园淋浴流程控制 |
 | `ui/ShortcutUtils.kt` | 桌面快捷方式创建 |
 | `ui/screen/` | 各页面组件，每个页面一个文件 |
 | `ui/screen/Components.kt` | 跨页面共享组件 |
-| `ui/screen/UnlockFlowCards.kt` | 解锁流程 4 种状态卡片 |
 | `ui/theme/AppStyles.kt` | UI 间距/颜色常量 |
 | `data/` | API 接口、Repository、Store、Model |
-| `data/CampusNetRunner.kt` | 校园网 Dr.COM ePortal 自动认证 |
-| `data/PointsTaskRunner.kt` | 积分任务执行核心（签到/首页浏览/任务列表） |
-| `data/DeviceIdProvider.kt` | 全局稳定设备标识（模拟 OAID，设备风控用） |
+| `data/CampusNet*.kt` + `ui/campus/` | 校园网 Dr.COM ePortal 自动认证（编码与登录参数纯函数在 `CampusNetProtocol.kt`，账号加密存储在 `CampusNetStore.kt`） |
+| `data/SignInRunner.kt` | 每日签到执行逻辑（签名路径从请求 URL 推导） |
+| `data/DeviceIdProvider.kt` | 全局稳定设备标识（模拟 OAID，设备风控用；重置后请求须现读新值） |
 | `data/WaterLocationProvider.kt` | 开水位置风控定位 |
-| `data/qzxy/` | 趣智校园 API、蓝牙扫描、密码工具 |
+| `data/qzxy/` | 趣智校园 API、蓝牙扫描、蓝牙直控（`QzxyBtProtocol.kt` 帧协议 / `QzxyBtClient.kt` GATT 通道）、密码工具 |
 
 ## 代码规范
 
@@ -82,6 +81,8 @@ CI 配置了 `KEYSTORE_BASE64` 等 4 个 GitHub Secrets 时，Release 构建自�
 ## 注意事项
 
 - `ApiConfig` 中 `ANDROID_SECRET` / `ALIPAY_SECRET` 是接口签名密钥
-- 任务系接口（`task/*`）做设备维度风控：所有请求统一带 `DeviceIdProvider` 生成的稳定 deviceId，登录也带（否则任务接口报「未登录」）；积分任务 UA 必须用 `ApiConfig.POINTS_USER_AGENT`（QEUser 格式）
+- 胖乖登录/请求统一带 `DeviceIdProvider` 生成的稳定 deviceId（设备维度风控）；重置设备标识后必须现读新值，不能缓存
+- 洗澡·趣智校园：本校宿舍设备多为蓝牙款（`communicationTypeId=0`），走手机蓝牙直控（`QzxyBtProtocol.kt` + `QzxyBtClient.kt`），云端 tcpDevice 接口永远报「设备不在线」；结算上传前校验消费记录完整性（≥42 字节），截断状态包（<23 字节）拒绝解析
+- 校园网账号与登录 token 均用 EncryptedSharedPreferences 落盘，明文历史文件首次读取自动迁移
 - 不要上传个人 Token、抓包文件、签名密钥到公开仓库
 - Lint 禁用了 `NullSafeMutableLiveData`、`RememberInComposition`、`FrequentlyChangingValue`、`AutoboxingStateCreation`
