@@ -211,7 +211,8 @@ class AppViewModel(
     fun campusPortalUrl(): String = campusNetRunner.officialPortalUrl
 
     fun openCampusPortal() {
-        if (!state.value.campusLoggingIn) _events.trySend(UiEvent.OpenCampusPortal)
+        // 自动认证可能卡最长 90 秒；网页登录是兜底出路，任何时刻都应可点
+        _events.trySend(UiEvent.OpenCampusPortal)
     }
 
     fun verifyCampusInternetAfterPortal() = viewModelScope.launch {
@@ -467,7 +468,7 @@ class AppViewModel(
             _state.update {
                 it.copy(unlocking = true, unlockingDeviceId = device.goodsName.ifBlank { device.id },
                     unlockStatus = "准备解锁", unlockFlowState = UnlockFlowState.PreChecking(),
-                    unlockElapsedSeconds = 0, unlockFlowHidden = false)
+                    unlockElapsedSeconds = 0)
             }
             unlockTimerJob = launch {
                 while (isActive) {
@@ -496,7 +497,7 @@ class AppViewModel(
                 it.copy(unlockStatus = null,
                     unlockFlowState = if (result.usageConfirmed) UnlockFlowState.Success(result)
                         else UnlockFlowState.Pending(result),
-                    unlockElapsedSeconds = 0, unlockFlowHidden = false, orderHistory = history,
+                    unlockElapsedSeconds = 0, orderHistory = history,
                     totalWaterCount = repository.waterHistoryTotals().confirmedCount,
                     totalWaterSpending = repository.waterHistoryTotals().spendingText)
             }
@@ -514,7 +515,7 @@ class AppViewModel(
             val failure = if (diag != null)
                 UnlockFlowState.Failed(diag.primaryReason, diag.step, diag.rawError, diag.suggestions)
             else UnlockFlowState.Failed(friendlyErrorMessage(e.message ?: "未知错误"), "未知", e.message ?: "")
-            _state.update { it.copy(unlockStatus = null, unlockFlowState = failure, unlockFlowHidden = false) }
+            _state.update { it.copy(unlockStatus = null, unlockFlowState = failure) }
         } finally {
             unlockTimerJob?.cancel()
             unlockJob = null
@@ -524,16 +525,9 @@ class AppViewModel(
     }
 
     fun dismissUnlockFlow() {
-        if (state.value.unlocking) {
-            dismissUnlockAnimation()
-            return
-        }
+        // 进行中不允许关闭：状态确认与账单补查在后台继续，完成后自动切换卡片状态
+        if (state.value.unlocking) return
         _state.update { it.copy(unlockFlowState = UnlockFlowState.Idle, unlockElapsedSeconds = 0, unlockingDeviceId = null) }
-    }
-
-    fun dismissUnlockAnimation() {
-        // 隐藏界面不能取消后台状态确认或改变计时。
-        _state.update { it.copy(unlockFlowHidden = true) }
     }
 
     fun openDeviceShortcut(request: DeviceShortcutRequest) {

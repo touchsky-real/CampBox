@@ -1074,7 +1074,8 @@ private fun CampusNetCard(state: AppUiState, vm: AppViewModel, haptic: HapticFee
                 ) { Text("Wi-Fi", style = MaterialTheme.typography.labelLarge) }
                 OutlinedButton(
                     onClick = vm::openCampusPortal,
-                    enabled = !state.campusLoggingIn,
+                    // 自动认证卡住时网页登录是唯一兜底出路，保持可点
+                    enabled = true,
                     modifier = Modifier.height(44.dp),
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp),
