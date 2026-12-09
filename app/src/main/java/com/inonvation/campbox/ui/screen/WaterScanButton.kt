@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import com.google.zxing.client.android.Intents
 import com.journeyapps.barcodescanner.CaptureActivity
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -47,7 +48,10 @@ internal fun WaterScanButton(
                 .setOrientationLocked(false)
                 .setBeepEnabled(false)
                 .setBarcodeImageEnabled(false)
-                .setPrompt("将饮水机上的胖乖设备二维码放入框内"))
+                // 交替正/反色解码：饮水机屏幕码是「白码亮底」，普通模式解不出，反色可解；
+                // 贴纸码仍走正常模式，不受影响
+                .addExtra(Intents.Scan.SCAN_TYPE, Intents.Scan.MIXED_SCAN)
+                .setPrompt("对准设备屏幕上的二维码，保持 10 厘米左右距离"))
         } catch (_: Exception) {
             error = "无法打开相机，请检查相机权限后重试"
         }
