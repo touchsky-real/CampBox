@@ -99,6 +99,9 @@ class AppViewModel(
     private val _events = Channel<UiEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
+    /** 网页登录跳系统浏览器后置位；回 App 的首次 onResume 自动检测联网 */
+    private var _campusPortalVerificationPending = false
+
     private fun showToast(message: String) { _events.trySend(UiEvent.Toast(message)) }
     private fun showError(message: String) { _events.trySend(UiEvent.Error(friendlyErrorMessage(message))) }
 
@@ -201,26 +204,26 @@ class AppViewModel(
         when {
             ok -> showToast("校园网已连通")
             result is CampusNetResult.Failure -> {
-                if (silent) showError(result.reason) else {
-                    log(result.reason)
-                    log("自动认证未完成，打开官方网页登录备用入口")
-                    openCampusPortal()
-                }
+                log(result.reason)
+                log("可点「网页登录」，用系统浏览器打开官方登录页完成认证")
+                showError(result.reason)
             }
             // Skipped：原因已写入认证日志，不弹错误打扰
         }
     }
 
-    fun campusPortalUrl(): String = campusNetRunner.officialPortalUrl
+    /** 浏览器登录入口：本机 IP 现读当前 Wi-Fi，AC IP 用自动连接的发现结果；缺参数会 Portal 超时 */
+    fun campusPortalUrl(): String = campusNetRunner.currentPortalUrl()
 
     fun openCampusPortal() {
-        // 自动认证可能卡最长 90 秒；网页登录是兜底出路，任何时刻都应可点
+        // 系统浏览器打开官方登录页；回来后 onResume 检测外网连通性
+        _campusPortalVerificationPending = true
         _events.trySend(UiEvent.OpenCampusPortal)
     }
 
     fun verifyCampusInternetAfterPortal() = viewModelScope.launch {
         if (state.value.campusLoggingIn) return@launch
-        _state.update { it.copy(campusLoggingIn = true) }
+        _state.update { it.copy(campusLoggingIn = true, campusLog = (it.campusLog + "检查 Wi-Fi 外网连通性...").takeLast(30)) }
         try {
             val online = campusNetRunner.verifyWifiInternet()
             _state.update { it.copy(campusLastSuccess = online,
@@ -833,6 +836,11 @@ class AppViewModel(
     }
 
     fun onResume() {
+        // 从系统浏览器登录页返回：自动检测一次外网连通性
+        if (_campusPortalVerificationPending) {
+            _campusPortalVerificationPending = false
+            if (state.value.campusLastSuccess != true) verifyCampusInternetAfterPortal()
+        }
         if (!state.value.hasToken) return
         refreshBalance(silent = true)
         refreshWaterOrders()

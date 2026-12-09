@@ -3,6 +3,7 @@ package com.inonvation.campbox
 import android.Manifest
 
 import android.app.Activity
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
@@ -53,7 +54,6 @@ import com.inonvation.campbox.ui.AppViewModel
 import com.inonvation.campbox.ui.AppViewModelFactory
 import com.inonvation.campbox.ui.StrongHaptics
 import com.inonvation.campbox.ui.UiEvent
-import com.inonvation.campbox.ui.campus.CampusPortalActivity
 import com.inonvation.campbox.ui.screen.OrderHistoryBottomSheet
 import com.inonvation.campbox.ui.screen.QuickLinksSettingsScreen
 import com.inonvation.campbox.ui.screen.SettingsScreen
@@ -130,9 +130,6 @@ private fun AppRoot(vm: AppViewModel) {
     val waterLocationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         vm.onWaterLocationPermissionResult(grants.values.any { it })
     }
-    val campusPortalLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        vm.verifyCampusInternetAfterPortal()
-    }
     var pendingIconIndex by remember { mutableStateOf(-1) }
     val iconPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -168,9 +165,13 @@ private fun AppRoot(vm: AppViewModel) {
                     Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION,
                 ))
                 is UiEvent.OpenCampusPortal -> {
-                    val current = vm.state.value
-                    campusPortalLauncher.launch(CampusPortalActivity.intent(context,
-                        current.campusUsername, current.campusPassword, vm.campusPortalUrl()))
+                    // 跳系统浏览器打开官方 HTTP 登录页；返回 App 后 onResume 检测联网
+                    val url = vm.campusPortalUrl()
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    }.onFailure {
+                        Toast.makeText(context, "未找到可用的浏览器", Toast.LENGTH_LONG).show()
+                    }
                 }
                 is UiEvent.Toast -> Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
                 is UiEvent.Error -> snackbarHostState.showSnackbar(event.message)

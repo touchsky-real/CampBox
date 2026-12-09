@@ -1,4 +1,4 @@
-﻿<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.CAMERA" />
@@ -30,11 +30,6 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.DeviceControl">
-        <activity
-            android:name=".ui.campus.CampusPortalActivity"
-            android:exported="false"
-            android:process=":campus_portal"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity
             android:name=".ui.screen.WaterScanActivity"
             android:exported="false"

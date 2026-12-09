@@ -34,10 +34,13 @@ sealed class CampusNetResult {
 
 /** 校园网 Dr.COM 认证：socket、DNS 和本机 IP 始终来自同一条 Wi-Fi。 */
 class CampusNetRunner(private val context: Context) {
-    var officialPortalUrl: String = CAMPUS_PORTAL_URL
-        private set
+    /** 自动连接时发现的 AC IP；网页登录入口优先使用，未发现时用默认值兜底 */
+    private var discoveredAcIp: String? = null
     private val connectivity get() =
         context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+
+    /** 网页登录入口：本机 IP 现读当前 Wi-Fi，保证点按钮那一刻参数是最新的 */
+    fun currentPortalUrl(): String = campusPortalUrl(discoveredAcIp, wifiSnapshot()?.ip)
 
     suspend fun login(
         username: String,
@@ -45,7 +48,7 @@ class CampusNetRunner(private val context: Context) {
         log: suspend (String) -> Unit,
         auto: Boolean = false,
     ): CampusNetResult {
-        officialPortalUrl = CAMPUS_PORTAL_URL
+        discoveredAcIp = null
         if (username.isBlank() || password.isBlank()) {
             return if (auto) CampusNetResult.Skipped("未配置校园网账号")
             else CampusNetResult.Failure("请先填写校园网账号和密码")
@@ -92,7 +95,7 @@ class CampusNetRunner(private val context: Context) {
                     return CampusNetResult.Success
                 }
                 val portal = discoverPortal(client)
-                officialPortalUrl = campusPortalUrl(portal?.acIp, portal?.userIp)
+                discoveredAcIp = portal?.acIp
                 // DHCP 更新后不能继续提交旧 IP。
                 if (wifiSnapshot() != wifi) {
                     lastFailure = "Wi-Fi 地址正在更新"
@@ -109,7 +112,7 @@ class CampusNetRunner(private val context: Context) {
                     }.build()
                     log("正在向校园网网关提交认证...")
                     val response = request(client, Request.Builder().url(url)
-                        .header("Referer", "https://drcom.tyut.edu.cn/")
+                        .header("Referer", "http://drcom.tyut.edu.cn/")
                         .header("User-Agent", UA).header("Accept", "*/*").build())
                     if (response.code !in 200..299) {
                         return CampusNetResult.Failure("认证网关返回 HTTP ${response.code}，请稍后重试")
@@ -307,7 +310,8 @@ class CampusNetRunner(private val context: Context) {
 
 
     companion object {
-        private const val PORTAL_BASE = "https://drcom.tyut.edu.cn:804"
+        // 官方 a41.js 同源配置：eportal HTTP 走 803（HTTPS 804 在认证前会被网关掐断）
+        private const val PORTAL_BASE = "http://drcom.tyut.edu.cn:803"
         private const val LOGIN_PATH = "/eportal/portal/login"
         // 网关发现失败时的后备 AC IP。来自用户提供的官方网页入口 URL
         // （drcom.tyut.edu.cn/?wlanacip=219.226.127.249&...），官方 a41.js 默认值是 250，
