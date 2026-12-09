@@ -122,6 +122,8 @@ data class AppUiState(
     // ── 检查更新 ──
     val updateChecking: Boolean = false,
     val updateInfo: UpdateInfo? = null,
+    /** 启动时发现新版本是否弹窗提醒；弹窗内可勾选「不再提醒」 */
+    val startupUpdateReminder: Boolean = true,
 
     // ── 全局 ──
     val appVersion: String = "",

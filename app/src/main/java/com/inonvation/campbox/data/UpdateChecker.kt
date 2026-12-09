@@ -11,6 +11,8 @@ data class UpdateInfo(
     val notes: String,
     val downloadUrl: String,
     val releaseUrl: String,
+    /** Release 发布日期（ISO 8601，如 2026-12-01T08:00:00Z），取不到时为空 */
+    val publishedAt: String = "",
 )
 
 object UpdateChecker {
@@ -64,6 +66,7 @@ object UpdateChecker {
                     notes = json.optString("body").trim(),
                     downloadUrl = if (mirror.isEmpty()) apkUrl else "$mirror$apkUrl",
                     releaseUrl = RELEASE_PAGE,
+                    publishedAt = json.optString("published_at"),
                 )
             } catch (e: Exception) {
                 lastError = e

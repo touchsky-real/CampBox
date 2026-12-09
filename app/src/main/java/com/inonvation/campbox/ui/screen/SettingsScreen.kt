@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -71,8 +72,8 @@ import com.inonvation.campbox.ui.theme.label
 import com.inonvation.campbox.ui.theme.swatchColor
 
 /**
- * 设置页：按 关于 / 外观 / 喝水·胖乖生活 / 校园网 / 洗澡·趣智校园 / 通用 / 调试 分组，
- * 每个平台的账号管理与该平台的功能开关放在一起，调试入口集中在最后。
+ * 设置页：按 外观 / 喝水·胖乖生活 / 校园网 / 洗澡·趣智校园 / 通用 / 调试 / 关于 分组，
+ * 每个平台的账号管理与该平台的功能开关放在一起，调试入口与版本信息集中在最后。
  */
 @Composable
 fun SettingsScreen(state: AppUiState, vm: AppViewModel) {
@@ -127,77 +128,6 @@ fun SettingsScreen(state: AppUiState, vm: AppViewModel) {
                 .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
-            // ═══ 关于 ═══
-            SectionLabel("关于")
-            Spacer(Modifier.height(Spacings.sm))
-            StandardCard {
-                Column {
-                    // 版本行：点击右侧箭头跳转官网
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, AndroidUri.parse(REPO_URL)),
-                                )
-                            },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("版本", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "CampBox v${state.appVersion}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Icon(
-                                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                                contentDescription = "前往官网",
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    HorizontalDivider()
-                    Spacer(Modifier.height(12.dp))
-                    // 检查更新行
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                vm.checkUpdate()
-                            },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("检查更新", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text(
-                                if (state.updateChecking) "正在检查更新…" else "获取最新版本与下载地址",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (state.updateChecking) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(
-                                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(Spacings.lg))
-
             // ═══ 外观 ═══
             SectionLabel("外观")
             Spacer(Modifier.height(Spacings.sm))
@@ -415,6 +345,94 @@ fun SettingsScreen(state: AppUiState, vm: AppViewModel) {
                 }
             }
 
+            Spacer(Modifier.height(Spacings.lg))
+
+            // ═══ 关于 ═══（放在最底部）
+            SectionLabel("关于")
+            Spacer(Modifier.height(Spacings.sm))
+            StandardCard {
+                Column {
+                    // 版本行：点击右侧箭头跳转官网
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, AndroidUri.parse(REPO_URL)),
+                                )
+                            },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("版本", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "CampBox v${state.appVersion}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                contentDescription = "前往官网",
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider()
+                    Spacer(Modifier.height(12.dp))
+                    // 检查更新行
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                vm.checkUpdate()
+                            },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("检查更新", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(
+                                if (state.updateChecking) "正在检查更新…" else "获取最新版本与下载地址",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (state.updateChecking) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 求 star：一行低调的小字，点击跳转仓库主页
+            Spacer(Modifier.height(Spacings.md))
+            Text(
+                "CampBox 持续更新中，觉得好用的话去 GitHub 点个 Star 吧",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, AndroidUri.parse(REPO_URL)),
+                        )
+                    }
+                    .padding(vertical = 2.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+
             Spacer(Modifier.height(Spacings.xxl))
         }
     }
@@ -438,10 +456,16 @@ fun SettingsScreen(state: AppUiState, vm: AppViewModel) {
         )
     }
 
-    // 发现新版本弹窗：展示更新说明，确认后经国内镜像下载
+    // 发现新版本弹窗：展示更新说明与发布日期，确认后经国内镜像下载
     state.updateInfo?.let { info ->
+        // 勾选状态默认勾上（不再提醒 = 启动时不再自动弹），手动进设置页检查不受影响
+        var neverRemind by remember(info.version) { mutableStateOf(state.startupUpdateReminder) }
         AlertDialog(
-            onDismissRequest = vm::dismissUpdateDialog,
+            onDismissRequest = {
+                // 无论怎么关弹窗（外部点击/返回键/按钮），勾选状态都生效
+                vm.setStartupUpdateReminder(neverRemind)
+                vm.dismissUpdateDialog()
+            },
             title = { Text("发现新版本 v${info.version}") },
             text = {
                 Column(
@@ -449,6 +473,14 @@ fun SettingsScreen(state: AppUiState, vm: AppViewModel) {
                         .heightIn(max = 320.dp)
                         .verticalScroll(rememberScrollState()),
                 ) {
+                    if (info.publishedAt.isNotBlank()) {
+                        Text(
+                            "发布于 ${info.publishedAt.take(10)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    }
                     Text(
                         info.notes.ifBlank { "暂无更新说明" },
                         style = MaterialTheme.typography.bodySmall,
@@ -462,10 +494,29 @@ fun SettingsScreen(state: AppUiState, vm: AppViewModel) {
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
+                    Spacer(Modifier.height(12.dp))
+                    // 不再提醒：默认勾选，勾选后启动时不再自动弹窗
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { neverRemind = !neverRemind },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = neverRemind,
+                            onCheckedChange = { neverRemind = it },
+                        )
+                        Text(
+                            "不再提醒",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
+                    vm.setStartupUpdateReminder(neverRemind)
                     vm.dismissUpdateDialog()
                     val target = info.downloadUrl.ifBlank { info.releaseUrl }
                     runCatching {
@@ -474,7 +525,10 @@ fun SettingsScreen(state: AppUiState, vm: AppViewModel) {
                 }) { Text("立即更新") }
             },
             dismissButton = {
-                TextButton(onClick = vm::dismissUpdateDialog) { Text("下次再说") }
+                TextButton(onClick = {
+                    vm.setStartupUpdateReminder(neverRemind)
+                    vm.dismissUpdateDialog()
+                }) { Text("下次再说") }
             },
         )
     }
@@ -576,5 +630,5 @@ private fun ThemeColorSwatch(
     }
 }
 
-// 仓库主页：设置页版本号点击跳转
-private const val REPO_URL = "https://github.com/touchsky-real/light-life"
+// 仓库主页：设置页版本号与求 Star 小字点击跳转
+private const val REPO_URL = "https://github.com/touchsky-real/CampBox"

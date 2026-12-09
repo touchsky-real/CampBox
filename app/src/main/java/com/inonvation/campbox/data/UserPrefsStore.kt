@@ -21,4 +21,8 @@ class UserPrefsStore(context: Context) {
     /** 打开 App 时自动连接校园网（默认关闭：需要校园网账号密码，且多数场景非必需） */
     fun isAutoCampusNetEnabled(): Boolean = prefs.getBoolean("auto_campus_net", false)
     fun setAutoCampusNetEnabled(v: Boolean) { prefs.edit().putBoolean("auto_campus_net", v).apply() }
+
+    /** 启动时发现新版本是否弹窗提醒（默认开启；勾掉后仍可在设置页手动检查更新） */
+    fun isStartupUpdateReminderEnabled(): Boolean = prefs.getBoolean("startup_update_reminder", true)
+    fun setStartupUpdateReminderEnabled(v: Boolean) { prefs.edit().putBoolean("startup_update_reminder", v).apply() }
 }

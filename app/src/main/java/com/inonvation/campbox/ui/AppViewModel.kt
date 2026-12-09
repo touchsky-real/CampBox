@@ -282,6 +282,7 @@ class AppViewModel(
                 autoSignInEnabled = it.isAutoSignInEnabled(),
                 autoCampusNetEnabled = it.isAutoCampusNetEnabled(),
                 usePointsForUnlock = it.isUsePointsForUnlockEnabled(),
+                startupUpdateReminder = it.isStartupUpdateReminderEnabled(),
             ) }
         }
         themePreferences?.let {
@@ -306,6 +307,8 @@ class AppViewModel(
         autoCampusNetOnLaunch()
         // 恢复趣智校园登录态与进行中的洗澡订单
         qzxyController.restoreSession()
+        // 打开 App 时自动检查更新（用户勾选「不再提醒」后静默跳过）
+        checkUpdateOnLaunch()
     }
 
     // ── 登录 ──
@@ -742,6 +745,19 @@ class AppViewModel(
     fun dismissOrderHistory() { _state.update { it.copy(showOrderHistory = false) } }
 
     // ── 检查更新 ──
+    /** 打开 App 自动检查更新；用户勾选「不再提醒」后静默跳过，失败也不打扰 */
+    private fun checkUpdateOnLaunch() {
+        if (!state.value.startupUpdateReminder) return
+        if (_state.value.updateChecking) return
+        _state.update { it.copy(updateChecking = true) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = UpdateChecker.check(_state.value.appVersion)
+            withContext(Dispatchers.Main) {
+                _state.update { it.copy(updateChecking = false, updateInfo = result.getOrNull()) }
+                // 启动场景静默：已是最新或检查失败都不提示，仅发现新版本时弹窗
+            }
+        }
+    }
     fun checkUpdate() {
         if (_state.value.updateChecking) return
         _state.update { it.copy(updateChecking = true) }
@@ -760,6 +776,12 @@ class AppViewModel(
                 )
             }
         }
+    }
+
+    /** 弹窗里勾选/取消「不再提醒」：勾上后以后启动不再自动弹，设置页手动检查不受影响 */
+    fun setStartupUpdateReminder(v: Boolean) {
+        userPrefsStore?.setStartupUpdateReminderEnabled(v)
+        _state.update { it.copy(startupUpdateReminder = v) }
     }
 
     fun dismissUpdateDialog() { _state.update { it.copy(updateInfo = null) } }
