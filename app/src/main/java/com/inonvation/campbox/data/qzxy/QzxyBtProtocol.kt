@@ -200,6 +200,9 @@ object QzxyBtProtocol {
     /** 通用前缀长度：标记(1) + 项目号(4) + 设备号(4) + 账号号(4) + 序号/状态(1) */
     private const val PREFIX_END = 20
 
+    /** 短包在状态之后至少还要容下 2 字节随机数；不足即包被截断，拒绝解析 */
+    private const val SHORT_MIN_SIZE = PREFIX_END + 2
+
     /**
      * 设备查询响应（数据体）的解析结果。
      *
@@ -236,7 +239,8 @@ object QzxyBtProtocol {
      * 服务端多返回一个字节不该让整包作废。
      */
     fun parseDeviceState(payload: ByteArray): BtDeviceState? {
-        if (payload.size < PREFIX_END) return null
+        // 状态之后至少还要容下 2 字节随机数；截断包照旧解析会越界崩溃（linyu PR #11 同款防御）
+        if (payload.size < SHORT_MIN_SIZE) return null
         if ((payload[0].toInt() and 0xFF) != RESPONSE_OK_MARK) return null
 
         val projectId = readInt(payload, 1)

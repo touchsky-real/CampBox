@@ -563,12 +563,12 @@ class QzxyRepository(
             error("读取用水数据被拒（错误码 ${reply.errorCode} ${reply.errorText}）")
         }
         val record = reply.payload
-        val parsed = QzxyBtProtocol.parseConsumption(record)
+        // 回包成功只代表设备收下了命令；半截记录上传只会换来服务端签名/解析报错，
+        // linyu PR #11 同款防护：不完整就当没读到，提示用户重试
+        val parsed = QzxyBtProtocol.parseConsumption(record) ?: error("读取到的用水数据不完整，请靠近热水器重试")
         Log.i(
             "QzxyBt",
-            parsed?.let {
-                "消费记录：消费 ${it.consumeMoney} 厘，序号 ${it.timeIdHex}，${record.size} 字节"
-            } ?: "消费记录字段解析失败：${reply.payloadHex}",
+            "消费记录：消费 ${parsed.consumeMoney} 厘，序号 ${parsed.timeIdHex}，${record.size} 字节",
         )
 
         onStep("正在结算")

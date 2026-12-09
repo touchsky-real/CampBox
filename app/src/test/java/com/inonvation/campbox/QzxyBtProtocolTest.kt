@@ -165,6 +165,48 @@ class QzxyBtProtocolTest {
         assertNull(QzxyBtProtocol.parseDeviceState(ByteArray(19)))
     }
 
+    @Test
+    fun `20到22字节的截断状态包拒绝解析`() {
+        // 官方最短 23 字节；蓝牙截断出 20~22 字节时不能再按旧路径越界读随机数
+        assertNull(QzxyBtProtocol.parseDeviceState(ByteArray(20)))
+        assertNull(QzxyBtProtocol.parseDeviceState(ByteArray(21)))
+        assertNull(QzxyBtProtocol.parseDeviceState(ByteArray(22)))
+    }
+
+    @Test
+    fun `25字节状态包读尾部两个类型字段`() {
+        // 边界：≥25 分支恰好够读 [23]/[24]，类型字段存在（linyu 修复的 28 字节帧同属此分支）
+        val bytes = deviceStatePayload(25)
+        bytes[19] = 0x03
+        bytes[21] = 0x12
+        bytes[22] = 0x34
+        bytes[23] = 0x07
+        bytes[24] = 0x08
+
+        val state = QzxyBtProtocol.parseDeviceState(bytes)!!
+        assertEquals(QzxyBtProtocol.STATE_FINISHED_UNCOLLECTED, state.deviceState)
+        assertEquals("1234", state.randomNumber)
+        assertEquals(7, state.mainType)
+        assertEquals(8, state.subType)
+        assertNull(state.protocolType)
+    }
+
+    @Test
+    fun `24字节状态包没有类型字段`() {
+        // 兜底分支：[23]/[24] 不存在，类型留空，协议版本同样没有
+        val bytes = deviceStatePayload(24)
+        bytes[19] = 0x00
+        bytes[21] = 0xAB.toByte()
+        bytes[22] = 0xCD.toByte()
+
+        val state = QzxyBtProtocol.parseDeviceState(bytes)!!
+        assertEquals(QzxyBtProtocol.STATE_IDLE, state.deviceState)
+        assertEquals("abcd", state.randomNumber)
+        assertNull(state.mainType)
+        assertNull(state.subType)
+        assertNull(state.protocolType)
+    }
+
     // ── 消费记录 ──
 
     @Test
@@ -212,6 +254,13 @@ class QzxyBtProtocolTest {
     @Test
     fun `长度不足四十二字节的数据体不是消费记录`() {
         assertNull(QzxyBtProtocol.parseConsumption(ByteArray(41)))
+    }
+
+    @Test
+    fun `成功标记之外的截断数据体都不是消费记录`() {
+        // 蓝牙截断/错包时可能只有 0x80 一两个字节；结算上传前靠这一判定拦下（linyu PR #11 同款防护）
+        assertNull(QzxyBtProtocol.parseConsumption(byteArrayOf(0x80.toByte())))
+        assertNull(QzxyBtProtocol.parseConsumption(byteArrayOf(0x80.toByte(), 0x26)))
     }
 
     // ── 记录摘要（清除参数）──
