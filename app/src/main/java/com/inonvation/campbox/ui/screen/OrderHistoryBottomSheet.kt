@@ -5,6 +5,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -168,20 +169,15 @@ private fun OrderCard(
     isExpanded: Boolean,
     onClick: () -> Unit,
 ) {
-    androidx.compose.material3.Card(
-        onClick = onClick,
+    // 扁平行样式，与接水统计的「最近接水」一致：无卡片底色、无阴影
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp),
-        shape = RoundedCornerShape(10.dp),
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        )
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 未确认/已弃单的订单不能显示已完成图标；颜色之外用图标形状区分状态
@@ -237,7 +233,7 @@ private fun OrderCard(
             exit = shrinkVertically() + fadeOut()
         ) {
             Column(
-                modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+                modifier = Modifier.padding(top = 10.dp)
             ) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Spacer(Modifier.height(Spacings.sm))

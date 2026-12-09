@@ -33,7 +33,7 @@ data class WaterUsageStats(
     val avgSpending: BigDecimal = BigDecimal.ZERO,
     /** 近 7 天柱状图，从 6 天前到今天 */
     val daily: List<WaterDayBar> = emptyList(),
-    /** 接水时段分布：0-5 / 5-9 / 9-12 / 12-14 / 14-18 / 18-24（小时区间，左闭右开） */
+    /** 接水时段分布：凌晨 / 上午 / 下午 / 晚上（小时区间，左闭右开） */
     val buckets: List<WaterTimeBucket> = emptyList(),
 ) {
     val hasData: Boolean get() = totalCount > 0
@@ -51,8 +51,8 @@ data class WaterUsageStats(
     companion object {
         private const val DAY_MILLIS = 86_400_000L
         private val WEEKDAY_LABELS = listOf("一", "二", "三", "四", "五", "六", "日")
-        // 时段划分与边界一致：凌晨<5、清晨<9、上午<12、中午<14、下午<18、其余为晚上
-        private val BUCKET_LABELS = listOf("0-5 点", "5-9 点", "9-12 点", "12-14 点", "14-18 点", "18-24 点")
+        // 四个时段：凌晨<6、上午<12、下午<18、其余为晚上
+        private val BUCKET_LABELS = listOf("凌晨", "上午", "下午", "晚上")
 
         fun from(orders: List<OrderHistoryItem>, now: Calendar): WaterUsageStats {
             fun dayStartOf(modify: (Calendar) -> Unit): Long {
@@ -107,12 +107,10 @@ data class WaterUsageStats(
                 }
                 val hour = (now.clone() as Calendar).apply { timeInMillis = at }.get(Calendar.HOUR_OF_DAY)
                 val bucketIndex = when {
-                    hour < 5 -> 0
-                    hour < 9 -> 1
-                    hour < 12 -> 2
-                    hour < 14 -> 3
-                    hour < 18 -> 4
-                    else -> 5
+                    hour < 6 -> 0
+                    hour < 12 -> 1
+                    hour < 18 -> 2
+                    else -> 3
                 }
                 buckets[bucketIndex] = buckets[bucketIndex].let {
                     it.copy(count = it.count + 1, spending = it.spending.add(expense))

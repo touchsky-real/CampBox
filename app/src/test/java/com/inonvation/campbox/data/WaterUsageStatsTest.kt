@@ -49,7 +49,7 @@ class WaterUsageStatsTest {
         assertEquals(0, stats.totalCount)
         assertEquals(BigDecimal.ZERO, stats.totalSpending)
         assertEquals(7, stats.daily.size)
-        assertEquals(6, stats.buckets.size)
+        assertEquals(4, stats.buckets.size)
     }
 
     @Test
@@ -108,8 +108,8 @@ class WaterUsageStatsTest {
         )
         val stats = WaterUsageStats.from(orders, nowCalendar())
         assertEquals(5, stats.peakDayIndex) // 昨天：柱状图从 12-03 起，昨天 12-08 在下标 5
-        assertEquals(1, stats.peakBucketIndex) // 清晨 2 次
-        assertEquals(2, stats.buckets[1].count)
+        assertEquals(1, stats.peakBucketIndex) // 上午 3 次（6:30、7:30、10:00 都落在 6-12）
+        assertEquals(3, stats.buckets[1].count)
     }
 
     @Test
@@ -121,7 +121,7 @@ class WaterUsageStatsTest {
             orderAt(cal(2026, Calendar.DECEMBER, 9, 20, 0)), // 晚上
         )
         val stats = WaterUsageStats.from(orders, nowCalendar())
-        assertEquals(listOf(1, 0, 1, 1, 0, 1), stats.buckets.map { it.count })
+        assertEquals(listOf(1, 1, 1, 1), stats.buckets.map { it.count })
     }
 
     @Test
