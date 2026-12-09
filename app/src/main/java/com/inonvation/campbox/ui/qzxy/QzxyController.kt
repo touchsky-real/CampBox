@@ -637,7 +637,9 @@ class QzxyController(
 
     fun startShower() {
         val q = state.value.qzxy
-        if (q.showerFlow !is QzxyShowerState.Idle) return
+        // Failed 且无进行中订单 = 启动失败，允许重试开阀（结算失败的重试走 stopShower）
+        val retryAfterStartFailure = q.showerFlow is QzxyShowerState.Failed && q.activeOrder == null
+        if (q.showerFlow !is QzxyShowerState.Idle && !retryAfterStartFailure) return
         val selected = q.selectedDevice
         val bound = q.boundDevice
         val snCode = selected?.snCode?.takeIf { it.isNotBlank() }

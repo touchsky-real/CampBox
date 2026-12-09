@@ -53,6 +53,8 @@ class QzxyBtClient private constructor(
     private val incoming = Channel<ByteArray>(Channel.UNLIMITED)
     private var buffered = ByteArray(0)
 
+    // GATT 回调跑在 binder 线程，isConnected 等读在协程线程，跨线程可见性靠 @Volatile
+    @Volatile
     private var linkAlive = false
     private var connectedAddress: String? = null
 
@@ -94,9 +96,13 @@ class QzxyBtClient private constructor(
                         gatt.requestMtu(REQUESTED_MTU)
                         gatt.discoverServices()
                     }
-                    BluetoothProfile.STATE_DISCONNECTED -> if (!discovered.isCompleted) {
+                    BluetoothProfile.STATE_DISCONNECTED -> {
+                        // 无论建链是否完成都要摘掉存活标记：建链后的意外断连若不处理，
+                        // isConnected 会一直返回 true，后续写入全部发向已断的链路
                         linkAlive = false
-                        discovered.completeExceptionally(IllegalStateException("设备已断开（状态码 $status）"))
+                        if (!discovered.isCompleted) {
+                            discovered.completeExceptionally(IllegalStateException("设备已断开（状态码 $status）"))
+                        }
                     }
                 }
             }
