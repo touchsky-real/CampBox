@@ -1055,32 +1055,33 @@ private fun CampusNetCard(state: AppUiState, vm: AppViewModel, haptic: HapticFee
             }
             Spacer(Modifier.height(Spacings.md))
 
-            // 按钮行：主操作「连接」占大头，次要操作（Wi-Fi 面板 / 网页登录 / 清除）收成同排小按钮
+            // 按钮行：主操作「连接」独占一行占大头；次要操作（Wi-Fi / 网页登录 / 清除）第二行平分，
+            // 避免四个按钮挤一行时主按钮被压成方块（大字体/小屏尤其明显）
+            Button(
+                onClick = {
+                    if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    vm.campusNetLogin()
+                },
+                enabled = !state.campusLoggingIn &&
+                    state.campusUsername.isNotBlank() && state.campusPassword.isNotBlank(),
+                modifier = Modifier.fillMaxWidth().height(44.dp),
+                shape = RoundedCornerShape(10.dp),
+            ) {
+                Text(
+                    if (state.campusLoggingIn) "认证中..." else "连接",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Spacer(Modifier.height(Spacings.sm))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(Spacings.sm),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Button(
-                    onClick = {
-                        if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        vm.campusNetLogin()
-                    },
-                    enabled = !state.campusLoggingIn &&
-                        state.campusUsername.isNotBlank() && state.campusPassword.isNotBlank(),
-                    modifier = Modifier.weight(1f).height(44.dp),
-                    shape = RoundedCornerShape(10.dp),
-                ) {
-                    Text(
-                        if (state.campusLoggingIn) "认证中..." else "连接",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
                 OutlinedButton(
                     onClick = { openWifiSettings(context) },
                     enabled = !state.campusLoggingIn,
-                    modifier = Modifier.height(44.dp),
+                    modifier = Modifier.weight(1f).height(44.dp),
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp),
                 ) { Text("Wi-Fi", style = MaterialTheme.typography.labelLarge) }
@@ -1088,7 +1089,7 @@ private fun CampusNetCard(state: AppUiState, vm: AppViewModel, haptic: HapticFee
                     onClick = vm::openCampusPortal,
                     // 自动认证卡住时网页登录是唯一兜底出路，保持可点
                     enabled = true,
-                    modifier = Modifier.height(44.dp),
+                    modifier = Modifier.weight(1f).height(44.dp),
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp),
                 ) { Text("网页登录", style = MaterialTheme.typography.labelLarge) }
@@ -1098,7 +1099,7 @@ private fun CampusNetCard(state: AppUiState, vm: AppViewModel, haptic: HapticFee
                             if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             vm.clearCampusCredentials()
                         },
-                        modifier = Modifier.height(44.dp),
+                        modifier = Modifier.weight(1f).height(44.dp),
                         shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp),
                     ) { Text("清除", style = MaterialTheme.typography.labelLarge) }
