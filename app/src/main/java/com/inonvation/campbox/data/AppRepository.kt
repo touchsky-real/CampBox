@@ -287,7 +287,7 @@ class AppRepository(
     }
 
     /**
-     * 结算账单：createAfterPay → orderDetail。
+     * 结算账单：createAfterPay → order/sync 触发结算 → orderDetail。
      * createAfterPay 按订单号幂等（官方客户端对同一单也是无限重试），失败重试不会重复建单。
      * first 为空表示尚未拿到 orderId；second 为 null 表示尚未查到有效账单。
      */
@@ -301,14 +301,27 @@ class AppRepository(
         knownOrderId: String = "",
         timeoutMillis: Long = 45_000,
         stopOnTokenExpired: Boolean = false,
-    ): Pair<String, OrderDetailData?> = settleWaterBill(
-        createOrder = { api.createAfterPay(orderNo = orderNo, token = token).requireData().orderId },
-        queryDetail = { api.orderDetail(orderId = it, token = token).requireData().forOrder(orderNo) },
-        queryExisting = { api.orderDetailByOrderNo(orderNo, token).requireData().forOrder(orderNo) },
-        knownOrderId = knownOrderId, timeoutMillis = timeoutMillis,
-        stopOnTokenExpired = stopOnTokenExpired,
-        onStep = onStep, createAttempts = createAttempts, detailAttempts = detailAttempts, label = label,
-    )
+    ): Pair<String, OrderDetailData?> {
+        // payType 由服务端在建单响应里下发（官方原样传给 order/sync）；拿不到时用官方默认 "0"
+        var payType = "0"
+        return settleWaterBill(
+            createOrder = {
+                val data = api.createAfterPay(orderNo = orderNo, token = token).requireData()
+                data.payType?.takeIf { it.isNotBlank() }?.let { payType = it }
+                data.orderId
+            },
+            queryDetail = { api.orderDetail(orderId = it, token = token).requireData().forOrder(orderNo) },
+            queryExisting = { api.orderDetailByOrderNo(orderNo, token).requireData().forOrder(orderNo) },
+            triggerSync = {
+                val resp = api.orderSync(orderNo = orderNo, payType = payType, token = token)
+                resp.throwIfFailed()
+                resp.data?.code == "0"
+            },
+            knownOrderId = knownOrderId, timeoutMillis = timeoutMillis,
+            stopOnTokenExpired = stopOnTokenExpired,
+            onStep = onStep, createAttempts = createAttempts, detailAttempts = detailAttempts, label = label,
+        )
+    }
 
     /** 设备状态待确认时的兜底：补调账单接口，查到就落成真实结果，查不到维持待确认 */
     private suspend fun recoverPendingWater(

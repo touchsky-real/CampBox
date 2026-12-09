@@ -1,4 +1,4 @@
-﻿package com.inonvation.campbox.data
+package com.inonvation.campbox.data
 
 import retrofit2.http.Field
 import retrofit2.http.FieldMap
@@ -125,4 +125,16 @@ interface DeviceApi {
         @Field("orderNo") orderNo: String,
         @Field("token") token: String,
     ): ApiEnvelope<OrderDetailData>
+
+    /**
+     * 官方结算状态页在出账前主动调用：催促服务端与设备对账并生成账单。
+     * 响应 code == "0" 表示受理成功，非 0 需按官方节奏（1 秒间隔，最多 10 次）重试。
+     */
+    @FormUrlEncoded
+    @POST("order/sync")
+    suspend fun orderSync(
+        @Field("orderNo") orderNo: String,
+        @Field("payType") payType: String,
+        @Field("token") token: String,
+    ): ApiEnvelope<OrderSyncData>
 }

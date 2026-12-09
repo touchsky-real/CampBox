@@ -15,6 +15,8 @@ internal suspend fun settleWaterBill(
     createAttempts: Int,
     detailAttempts: Int,
     queryExisting: suspend () -> OrderDetailData? = { null },
+    /** 主动触发服务端结算（order/sync）；返回是否受理成功，支付方式由调用方闭包持有。 */
+    triggerSync: suspend () -> Boolean = { false },
     knownOrderId: String = "",
     label: String = "",
     timeoutMillis: Long = 20_000,
@@ -22,6 +24,25 @@ internal suspend fun settleWaterBill(
     requestTimeoutMillis: Long = 5_000,
     stopOnTokenExpired: Boolean = false,
 ): Pair<String, OrderDetailData?> {
+    // 官方 PayStateAct 在出账前会主动调 order/sync 催促结算（失败 1 秒后重试，最多 10 次）。
+    // 这里随详情轮询持续补发，总数同样不超过 10 次。
+    val syncAttempts = 10
+    var syncUsed = 0
+
+    suspend fun pushSync(): Boolean {
+        if (syncUsed >= syncAttempts) return false
+        syncUsed++
+        return try {
+            triggerSync()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: TokenExpiredException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     var orderId = knownOrderId
     var detail: OrderDetailData? = null
     suspend fun findExisting(): Boolean {
@@ -69,6 +90,8 @@ internal suspend fun settleWaterBill(
             attempt = 0
             while (orderId.isNotBlank() && detail == null && attempt < detailAttempts) {
                 attempt++
+                // 与官方 PayStateAct 一致：出账前先主动触发 order/sync 催促结算。
+                pushSync()
                 onStep("${label}正在查询订单详情")
                 try {
                     detail = withTimeoutOrNull(requestTimeoutMillis) { queryDetail(orderId) }

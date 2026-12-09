@@ -163,4 +163,49 @@ class WaterBillSettlementTest {
         assertEquals("saved-id", bill.first)
         assertEquals(ready, bill.second)
     }
+
+    @Test fun `账单未出账时每次查询前主动触发结算`() = runTest {
+        var syncCalls = 0
+        val bill = settleWaterBill(
+            createOrder = { "order-id" }, queryDetail = { ready },
+            triggerSync = { syncCalls++; true },
+            onStep = {}, createAttempts = 1, detailAttempts = 2,
+        )
+        assertEquals(ready, bill.second)
+        assertEquals(1, syncCalls)
+    }
+
+    @Test fun `结算触发失败不影响账单查询`() = runTest {
+        var syncCalls = 0
+        val bill = settleWaterBill(
+            createOrder = { "order-id" }, queryDetail = { ready },
+            triggerSync = { syncCalls++; throw IOException("sync 失败") },
+            onStep = {}, createAttempts = 1, detailAttempts = 2,
+        )
+        assertEquals(ready, bill.second)
+        assertEquals(1, syncCalls)
+    }
+
+    @Test fun `结算触发次数有上限不会无限重试`() = runTest {
+        var syncCalls = 0
+        val bill = settleWaterBill(
+            createOrder = { "order-id" }, queryDetail = { OrderDetailData() },
+            triggerSync = { syncCalls++; false },
+            onStep = {}, createAttempts = 1, detailAttempts = 12,
+        )
+        assertNull(bill.second)
+        assertEquals(10, syncCalls)
+    }
+
+    @Test fun `已有账单直接返回不再触发结算`() = runTest {
+        val existing = ready.copy(id = "official-id", orderNo = "mine")
+        val bill = settleWaterBill(
+            createOrder = { fail("不应建单") },
+            queryDetail = { fail("不应查询详情") },
+            queryExisting = { existing },
+            triggerSync = { fail("已有账单不应触发结算") },
+            onStep = {}, createAttempts = 4, detailAttempts = 6,
+        )
+        assertEquals(existing, bill.second)
+    }
 }

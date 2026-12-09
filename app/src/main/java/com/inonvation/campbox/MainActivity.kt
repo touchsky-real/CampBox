@@ -1,9 +1,11 @@
-﻿package com.inonvation.campbox
+package com.inonvation.campbox
 
 import android.Manifest
 
+import android.app.Activity
 import android.net.Uri
 import android.os.Bundle
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -112,8 +114,18 @@ class MainActivity : ComponentActivity() {
 private fun AppRoot(vm: AppViewModel) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onResume() }
     val state by vm.state.collectAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    // 结算期间保持屏幕常亮：国产 ROM 息屏后几秒内会掐断后台网络，账单轮询会一直失败
+    val activity = context as? Activity
+    LaunchedEffect(state.unlocking) {
+        if (activity == null) return@LaunchedEffect
+        if (state.unlocking) {
+            activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+    val snackbarHostState = remember { SnackbarHostState() }
     val waterLocationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         vm.onWaterLocationPermissionResult(grants.values.any { it })
     }

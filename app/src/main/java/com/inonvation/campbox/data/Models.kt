@@ -79,6 +79,14 @@ data class SyncData(
 
 data class AfterPayCreatingData(
     val orderId: String? = null,
+    // 服务端指定的支付方式；官方客户端会把它原样传给 order/sync 触发结算
+    val payType: String? = null,
+)
+
+// order/sync 响应：code == "0" 表示服务端已受理结算，其余值需重试
+data class OrderSyncData(
+    val code: String? = null,
+    val messageId: String? = null,
 )
 
 data class IntegralLimitRule(
