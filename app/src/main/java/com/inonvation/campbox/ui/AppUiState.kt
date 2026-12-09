@@ -7,6 +7,7 @@ import com.inonvation.campbox.data.QuickLink
 import com.inonvation.campbox.data.UnlockResult
 import com.inonvation.campbox.data.WaterHistoryTotals
 import com.inonvation.campbox.data.UpdateInfo
+import com.inonvation.campbox.data.WaterUsageStats
 import com.inonvation.campbox.ui.theme.ColorTheme
 import com.inonvation.campbox.ui.theme.ThemeMode
 import com.inonvation.campbox.ui.qzxy.QzxyUiState
@@ -111,6 +112,8 @@ data class AppUiState(
     // ── 弹窗/对话框 ──
     val showSettings: Boolean = false,
     val showOrderHistory: Boolean = false,
+    /** 长按累计花费弹出的接水统计页 */
+    val showWaterStats: Boolean = false,
     val showLogoutConfirm: Boolean = false,
     val showResetDeviceIdConfirm: Boolean = false,
     val tokenDialogText: String? = null,
@@ -124,6 +127,9 @@ data class AppUiState(
     val updateInfo: UpdateInfo? = null,
     /** 启动时发现新版本是否弹窗提醒；弹窗内可勾选「不再提醒」 */
     val startupUpdateReminder: Boolean = true,
+
+    // ── 接水统计（长按累计花费弹出）──
+    val waterStats: WaterUsageStats = WaterUsageStats(),
 
     // ── 全局 ──
     val appVersion: String = "",

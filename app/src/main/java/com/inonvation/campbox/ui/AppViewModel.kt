@@ -23,6 +23,8 @@ import com.inonvation.campbox.data.QuickLinkStore
 import com.inonvation.campbox.data.TokenExpiredException
 import com.inonvation.campbox.data.UnlockException
 import com.inonvation.campbox.data.UpdateChecker
+import com.inonvation.campbox.data.WaterUsageStats
+import java.util.Calendar
 import com.inonvation.campbox.ui.auth.AuthController
 import com.inonvation.campbox.ui.qzxy.QzxyController
 import com.inonvation.campbox.ui.qzxy.QzxyAccountPage
@@ -733,6 +735,35 @@ class AppViewModel(
     }
 
     /** 查看订单或返回 App 时读取真实账单；不会重发开水指令。 */
+    /** 长按累计花费进入接水统计：数据与「累计花费」同源，打开时现算 */
+    fun showWaterStats() {
+        _state.update {
+            it.copy(showWaterStats = true, waterStats = WaterUsageStats.from(repository.orderHistory(), Calendar.getInstance()))
+        }
+        refreshWaterOrders()
+    }
+
+    fun dismissWaterStats() { _state.update { it.copy(showWaterStats = false) } }
+
+    /**
+     * 重置接水记录：清空本机历史订单与累计数据，统计页保持打开并显示零值。
+     * 同时停用官方账单自动导入——否则下次启动同步会把账单灌回来，重置等于没重置。
+     */
+    fun resetWaterStats() {
+        repository.clearOrderHistory()
+        userPrefsStore?.setOfficialOrderImportEnabled(false)
+        _state.update {
+            it.copy(
+                orderHistory = emptyList(),
+                totalWaterCount = 0,
+                totalWaterSpending = "0.00",
+                waterStats = WaterUsageStats(),
+            )
+        }
+        showToast("已重置接水记录，自动同步官方账单一并关闭")
+    }
+
+
     fun refreshWaterOrders() {
         if (state.value.hasToken && !state.value.unlocking) repairPendingOrders()
     }

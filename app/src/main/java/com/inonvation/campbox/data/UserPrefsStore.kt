@@ -1,4 +1,4 @@
-﻿package com.inonvation.campbox.data
+package com.inonvation.campbox.data
 
 import android.content.Context
 
@@ -25,4 +25,11 @@ class UserPrefsStore(context: Context) {
     /** 启动时发现新版本是否弹窗提醒（默认开启；勾掉后仍可在设置页手动检查更新） */
     fun isStartupUpdateReminderEnabled(): Boolean = prefs.getBoolean("startup_update_reminder", true)
     fun setStartupUpdateReminderEnabled(v: Boolean) { prefs.edit().putBoolean("startup_update_reminder", v).apply() }
+
+    /**
+     * 官方历史账单自动导入开关。用户在统计页「重置记录」后自动停用：
+     * 否则下次启动同步会把官方账单灌回来，重置等于没重置。设置页可重新开启。
+     */
+    fun isOfficialOrderImportEnabled(): Boolean = prefs.getBoolean("official_order_import", true)
+    fun setOfficialOrderImportEnabled(v: Boolean) { prefs.edit().putBoolean("official_order_import", v).apply() }
 }

@@ -430,6 +430,7 @@ fun SimpleScreen(state: AppUiState, vm: AppViewModel, onPickIcon: ((Int) -> Unit
 }
 
 /** 顶栏下的一条账户状态行：本机累计花费 + 累计开水 + 签到按钮 */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AccountStripRow(state: AppUiState, vm: AppViewModel, haptic: HapticFeedback) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -442,7 +443,13 @@ private fun AccountStripRow(state: AppUiState, vm: AppViewModel, haptic: HapticF
                 "累计花费 ¥${state.totalWaterSpending} · 开水 ${state.totalWaterCount} 次",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    // 长按查看本机接水统计（图表 + 重置记录）
+                    .combinedClickable(onClick = {}, onLongClick = {
+                        if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        vm.showWaterStats()
+                    }),
             )
             Button(
                 onClick = {
@@ -581,7 +588,12 @@ private fun WaterCard(
                                         if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         vm.toggleUsePointsForUnlock()
                                     },
-                                    colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary),
+                                    colors = SwitchDefaults.colors(
+                                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                        uncheckedTrackColor = MaterialTheme.colorScheme.surface,
+                                        uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    ),
                                 )
                             }
                             WaterPhase.Busy -> {

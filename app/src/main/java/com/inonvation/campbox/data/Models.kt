@@ -156,6 +156,8 @@ data class OrderHistoryItem(
     val usageConfirmed: Boolean = true,
     val note: String? = null,
     val pointsUsedPoints: String? = null,
+    // 补查确认服务端无此账单（未支付/支付超时/查无此单）后置 true：不再补查，花费按 0 计
+    val abandoned: Boolean = false,
     val pointsUnusedReason: String? = null,
 ) {
     fun toUnlockResult(): UnlockResult = UnlockResult(

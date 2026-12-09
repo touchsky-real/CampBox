@@ -58,6 +58,7 @@ import com.inonvation.campbox.ui.screen.OrderHistoryBottomSheet
 import com.inonvation.campbox.ui.screen.QuickLinksSettingsScreen
 import com.inonvation.campbox.ui.screen.SettingsScreen
 import com.inonvation.campbox.ui.screen.SimpleScreen
+import com.inonvation.campbox.ui.screen.WaterStatsBottomSheet
 import com.inonvation.campbox.ui.screen.TokenDialog
 import com.inonvation.campbox.ui.shortcutRequestFromIntent
 import com.inonvation.campbox.ui.theme.DeviceControlTheme
@@ -145,10 +146,11 @@ private fun AppRoot(vm: AppViewModel) {
     BackHandler(
         enabled = state.showOrderHistory || state.showLogoutConfirm || state.showResetDeviceIdConfirm ||
             state.showSettings || state.showQuickLinksSettings || state.tokenDialogText != null ||
-            state.deviceInfoDialogText != null || state.qzxy.showLogoutConfirm
+            state.deviceInfoDialogText != null || state.showWaterStats || state.qzxy.showLogoutConfirm
     ) {
         when {
             state.showOrderHistory -> vm.dismissOrderHistory()
+            state.showWaterStats -> vm.dismissWaterStats()
             state.showLogoutConfirm -> vm.dismissLogoutConfirm()
             state.showResetDeviceIdConfirm -> vm.dismissResetDeviceIdConfirm()
             state.showSettings -> vm.dismissSettings()
@@ -252,6 +254,18 @@ private fun AppRoot(vm: AppViewModel) {
     // 订单历史
     if (state.showOrderHistory) {
         OrderHistoryBottomSheet(orders = state.orderHistory, onDismiss = vm::dismissOrderHistory)
+    }
+
+    // 接水统计（长按累计花费）
+    if (state.showWaterStats) {
+        WaterStatsBottomSheet(
+            stats = state.waterStats,
+            recentOrders = state.orderHistory.take(10),
+            hapticEnabled = state.hapticEnabled,
+            onDismiss = vm::dismissWaterStats,
+            onReset = vm::resetWaterStats,
+            onShowHistory = vm::showOrderHistory,
+        )
     }
 
     state.tokenDialogText?.let { TokenDialog(token = it, title = "我的 Token", onDismiss = vm::dismissCurrentToken) }
