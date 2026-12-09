@@ -36,6 +36,42 @@ internal fun parseCampusReply(raw: String): CampusReply {
 
 internal data class DiscoveredPortal(val acIp: String?, val userIp: String?)
 
+/** Dr.COM ePortal 手机端 UA，与官方登录页一致 */
+internal const val CAMPUS_PORTAL_UA =
+    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+
+/** Dr.COM ePortal 编码：每字符异或 0x77 转两位十六进制（算法对齐官方 a41.js，secret_key="drcom"） */
+internal fun drcomEncode(text: String): String =
+    text.toByteArray(Charsets.UTF_8).joinToString("") { "%02x".format((it.toInt() and 0xff) xor 0x77) }
+
+/** 官方 ePortal /eportal/portal/login 表单参数；键顺序对齐官方页面，encrypt/v 为固定值 */
+internal fun buildCampusLoginParams(
+    username: String,
+    password: String,
+    userIp: String,
+    acIp: String,
+): List<Pair<String, String>> = listOf(
+    "callback" to drcomEncode("dr1001"),
+    "login_method" to drcomEncode("1"),
+    "user_account" to drcomEncode(username),
+    "user_password" to drcomEncode(password),
+    "wlan_user_ip" to drcomEncode(userIp),
+    "wlan_user_ipv6" to "",
+    "wlan_user_mac" to drcomEncode("000000000000"),
+    "wlan_ac_ip" to drcomEncode(acIp),
+    "wlan_ac_name" to "",
+    "mac_type" to drcomEncode("0"),
+    "authex_enable" to "",
+    "jsVersion" to drcomEncode("4.3"),
+    "web" to drcomEncode("0"),
+    "terminal_type" to drcomEncode("1"),
+    "lang" to drcomEncode("en"),
+    "user_agent" to drcomEncode(CAMPUS_PORTAL_UA),
+    "enable_r3" to drcomEncode("0"),
+    "encrypt" to "1",
+    "v" to "1077",
+)
+
 /** HttpUrl 解码参数值，兼容 wlanacip / wlan_ac_ip 及不同大小写。 */
 internal fun parseCampusPortal(location: String): DiscoveredPortal? {
     val url = location.replace("&amp;", "&").toHttpUrlOrNull() ?: return null

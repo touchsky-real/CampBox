@@ -301,38 +301,19 @@ class CampusNetRunner(private val context: Context) {
             })
         }
 
-    /** Dr.COM ePortal 编码：每字符异或 0x77 转两位十六进制 */
-    private fun drcomEncode(text: String): String =
-        text.toByteArray(Charsets.UTF_8).joinToString("") { "%02x".format((it.toInt() and 0xff) xor 0x77) }
-
-    private fun buildParams(username: String, password: String, userIp: String, acIp: String): List<Pair<String, String>> = listOf(
-        "callback" to drcomEncode("dr1001"),
-        "login_method" to drcomEncode("1"),
-        "user_account" to drcomEncode(username),
-        "user_password" to drcomEncode(password),
-        "wlan_user_ip" to drcomEncode(userIp),
-        "wlan_user_ipv6" to "",
-        "wlan_user_mac" to drcomEncode("000000000000"),
-        "wlan_ac_ip" to drcomEncode(acIp),
-        "wlan_ac_name" to "",
-        "mac_type" to drcomEncode("0"),
-        "authex_enable" to "",
-        "jsVersion" to drcomEncode("4.3"),
-        "web" to drcomEncode("0"),
-        "terminal_type" to drcomEncode("1"),
-        "lang" to drcomEncode("en"),
-        "user_agent" to drcomEncode(UA),
-        "enable_r3" to drcomEncode("0"),
-        "encrypt" to "1",
-        "v" to "1077",
-    )
+    /** Dr.COM ePortal 编码与登录参数已在 CampusNetProtocol.kt 提为纯函数（含黄金测试） */
+    private fun buildParams(username: String, password: String, userIp: String, acIp: String): List<Pair<String, String>> =
+        buildCampusLoginParams(username, password, userIp, acIp)
 
 
     companion object {
         private const val PORTAL_BASE = "https://drcom.tyut.edu.cn:804"
         private const val LOGIN_PATH = "/eportal/portal/login"
+        // 网关发现失败时的后备 AC IP。来自用户提供的官方网页入口 URL
+        // （drcom.tyut.edu.cn/?wlanacip=219.226.127.249&...），官方 a41.js 默认值是 250，
+        // 真实值以 discoverPortal 的发现结果为准，此常量只是兜底。
         private const val AC_IP = "219.226.127.249"
-        private const val UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+        private const val UA = CAMPUS_PORTAL_UA
         private val PROBES = listOf(
             "http://connect.rom.miui.com/generate_204",
             "http://connectivitycheck.platform.hicloud.com/generate_204",
