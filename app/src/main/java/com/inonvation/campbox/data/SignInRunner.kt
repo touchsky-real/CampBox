@@ -1,4 +1,4 @@
-﻿package com.inonvation.campbox.data
+package com.inonvation.campbox.data
 
 import android.content.Context
 import com.squareup.moshi.JsonAdapter
@@ -6,6 +6,7 @@ import com.squareup.moshi.Types
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import java.security.MessageDigest
 
@@ -115,6 +116,7 @@ class SignInRunner(
         timestamp: String,
         channel: String,
     ): okhttp3.Headers {
+        val host = url.toHttpUrlOrNull()?.host ?: url.removePrefix("https://").substringBefore('/')
         val sign = sign(timestamp, url, token)
         val headers = okhttp3.Headers.Builder()
             .add("Authorization", token)
@@ -124,7 +126,7 @@ class SignInRunner(
             .add("timestamp", timestamp)
             .add("sign", sign)
             .add("Content-Type", "application/x-www-form-urlencoded;charset=UTF-8")
-            .add("Host", "userapi.qiekj.com")
+            .add("Host", host)
             .add("Connection", "Keep-Alive")
             .add("User-Agent", userAgent)
         // 与主客户端共享的设备标识，保持会话与设备绑定一致
@@ -132,9 +134,13 @@ class SignInRunner(
         return headers.build()
     }
 
-    private fun sign(timestamp: String, url: String, token: String): String = sha256(
-        "appSecret=$ANDROID_SECRET&channel=android_app&timestamp=$timestamp&token=$token&version=$VERSION&${url.drop(25)}",
-    )
+    private fun sign(timestamp: String, url: String, token: String): String {
+        // 签名拼的是接口路径（BASE_URL 之后的部分），与主客户端 HeaderInterceptor 的算法一致
+        val path = url.removePrefix(ApiConfig.BASE_URL)
+        return sha256(
+            "appSecret=$ANDROID_SECRET&channel=android_app&timestamp=$timestamp&token=$token&version=$VERSION&$path",
+        )
+    }
 
     private fun sha256(value: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))

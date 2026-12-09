@@ -1,4 +1,4 @@
-﻿package com.inonvation.campbox.data
+package com.inonvation.campbox.data
 
 import okhttp3.Interceptor
 import okhttp3.FormBody
@@ -31,7 +31,7 @@ class HeaderInterceptor(
             .header("User-Agent", ApiConfig.USER_AGENT)
             .header("Content-Type", ApiConfig.CONTENT_TYPE)
             .header("timestamp", timestamp)
-            .header("Host", "userapi.qiekj.com")
+            .header("Host", request.url.host)
             .header("Connection", "Keep-Alive")
             // scan/v2 缺少 token 参数会误报“版本过低”，保留 token 请求头以兼容该接口。
             .header("token", token)
