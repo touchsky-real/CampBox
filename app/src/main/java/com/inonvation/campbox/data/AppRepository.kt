@@ -48,10 +48,17 @@ class AppRepository(
     }
 
     suspend fun login(phone: String, code: String): String {
-        val token = api.login(phone = phone, verify = code)
-            .requireData()
-            .resolvedToken()
-            ?: error("登录成功但未返回 token（token/code/accessToken/authorization/jwtToken 均为空）")
+        val resp = api.login(phone = phone, verify = code)
+        // 业务失败（code 非 0/200）直接抛出服务端原始提示，如“操作频繁”“账号受限”，便于用户截图排查
+        resp.throwIfFailed()
+        val token = resp.data?.resolvedToken()
+            ?: error(
+                buildString {
+                    append("服务端受理了登录请求但未返回凭证，请稍后重试，或先用官方胖乖生活 App 登录一次")
+                    // code=0 时服务端也可能在 message 附带原因（如风控文案），拼进错误便于截图排查
+                    resp.message?.takeIf { it.isNotBlank() }?.let { append("（服务端提示：$it）") }
+                },
+            )
         tokenStore.saveToken(token)
         return token
     }
