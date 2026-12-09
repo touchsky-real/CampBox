@@ -1,4 +1,4 @@
-﻿package com.inonvation.campbox.ui.screen
+package com.inonvation.campbox.ui.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -273,6 +273,15 @@ fun SettingsScreen(state: AppUiState, vm: AppViewModel) {
                         subtitle = "打开 App 时自动完成每日签到",
                         checked = state.autoSignInEnabled,
                         onCheckedChange = { vm.toggleAutoSignIn() },
+                        hapticEnabled = state.hapticEnabled,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider()
+                    Spacer(Modifier.height(12.dp))
+                    ClickableRow(
+                        title = "重置设备标识",
+                        subtitle = "登录被限制或提示设备异常时重试",
+                        onClick = { vm.showResetDeviceIdConfirm() },
                         hapticEnabled = state.hapticEnabled,
                     )
                 }

@@ -136,7 +136,8 @@ class AppViewModel(
 
     private val signInRunner = SignInRunner({ repository.localToken() }, context) { deviceId }
 
-    // 与主客户端共享的稳定设备标识（模拟官方 OAID，登录/请求/签到统一使用）
+    // 与主客户端共享的稳定设备标识（模拟官方 OAID，登录/请求/签到统一使用）；
+    // lazy 保证 resetDeviceId() 之后的请求取到的是新标识
     private val deviceId by lazy { DeviceIdProvider.deviceId(context) }
 
     // ── 校园网认证 ──
@@ -812,6 +813,18 @@ class AppViewModel(
 
     fun showLogoutConfirm() { _state.update { it.copy(showLogoutConfirm = true) } }
     fun dismissLogoutConfirm() { _state.update { it.copy(showLogoutConfirm = false) } }
+    fun showResetDeviceIdConfirm() { _state.update { it.copy(showResetDeviceIdConfirm = true) } }
+    fun dismissResetDeviceIdConfirm() { _state.update { it.copy(showResetDeviceIdConfirm = false) } }
+
+    /**
+     * 重置设备标识并退出登录：标识只增改不清，账号状态由 logout() 统一清空。
+     * 旧 token 与旧标识绑定已不可用，保留只会导致后续请求报「未登录」。
+     */
+    fun resetDeviceId() {
+        DeviceIdProvider.reset(context)
+        authController.logout()
+        showToast("设备标识已重置，请重新登录")
+    }
 
     // ── Lifecycle ──
     override fun onCleared() {

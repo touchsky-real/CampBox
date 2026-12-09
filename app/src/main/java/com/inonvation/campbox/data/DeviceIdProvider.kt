@@ -33,4 +33,16 @@ object DeviceIdProvider {
             return generated
         }
     }
+
+    /**
+     * 丢弃当前标识并生成全新的，用于绕开按设备维度的风控：
+     * 服务端视角相当于换了一台设备。调用方需退出登录（旧 token 与旧标识绑定）。
+     */
+    fun reset(context: Context): String = synchronized(this) {
+        val generated = java.util.UUID.randomUUID().toString().replace("-", "")
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_DEVICE_ID, generated).apply()
+        cached = generated
+        generated
+    }
 }

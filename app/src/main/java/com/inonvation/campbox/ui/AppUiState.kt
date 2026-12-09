@@ -1,4 +1,4 @@
-﻿package com.inonvation.campbox.ui
+package com.inonvation.campbox.ui
 
 import com.inonvation.campbox.data.BalanceData
 import com.inonvation.campbox.data.DeviceItem
@@ -113,6 +113,7 @@ data class AppUiState(
     val showSettings: Boolean = false,
     val showOrderHistory: Boolean = false,
     val showLogoutConfirm: Boolean = false,
+    val showResetDeviceIdConfirm: Boolean = false,
     val tokenDialogText: String? = null,
     val deviceInfoDialogText: String? = null,
 

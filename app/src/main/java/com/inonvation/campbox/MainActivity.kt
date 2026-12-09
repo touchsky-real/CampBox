@@ -143,13 +143,14 @@ private fun AppRoot(vm: AppViewModel) {
     }
 
     BackHandler(
-        enabled = state.showOrderHistory || state.showLogoutConfirm || state.showSettings ||
-            state.showQuickLinksSettings || state.tokenDialogText != null || state.deviceInfoDialogText != null ||
-            state.qzxy.showLogoutConfirm
+        enabled = state.showOrderHistory || state.showLogoutConfirm || state.showResetDeviceIdConfirm ||
+            state.showSettings || state.showQuickLinksSettings || state.tokenDialogText != null ||
+            state.deviceInfoDialogText != null || state.qzxy.showLogoutConfirm
     ) {
         when {
             state.showOrderHistory -> vm.dismissOrderHistory()
             state.showLogoutConfirm -> vm.dismissLogoutConfirm()
+            state.showResetDeviceIdConfirm -> vm.dismissResetDeviceIdConfirm()
             state.showSettings -> vm.dismissSettings()
             state.showQuickLinksSettings -> vm.dismissQuickLinksSettings()
             state.tokenDialogText != null -> vm.dismissCurrentToken()
@@ -207,6 +208,25 @@ private fun AppRoot(vm: AppViewModel) {
             },
             dismissButton = {
                 TextButton(onClick = vm::dismissLogoutConfirm) {
+                    Text("取消")
+                }
+            },
+        )
+    }
+
+    // 重置设备标识确认
+    if (state.showResetDeviceIdConfirm) {
+        AlertDialog(
+            onDismissRequest = vm::dismissResetDeviceIdConfirm,
+            title = { Text("重置设备标识") },
+            text = { Text("将更换设备标识并退出登录，已保存的账单历史和设置会保留。被限制登录或提示设备异常时可用此功能重试。") },
+            confirmButton = {
+                TextButton(onClick = { vm.dismissResetDeviceIdConfirm(); vm.resetDeviceId() }) {
+                    Text("重置")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = vm::dismissResetDeviceIdConfirm) {
                     Text("取消")
                 }
             },
