@@ -49,7 +49,8 @@ android {
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("fixedDebug")
+            signingConfig = if (releaseSigningConfigured) signingConfigs.getByName("ciRelease")
+            else signingConfigs.getByName("fixedDebug")
         }
         release {
             isMinifyEnabled = true
@@ -66,6 +67,11 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
+    }
+
+    testOptions {
+        // 结算链路的诊断日志直接调 android.util.Log，本地 JVM 测试放行返回默认值
+        unitTests.isReturnDefaultValues = true
     }
 
     buildFeatures {
