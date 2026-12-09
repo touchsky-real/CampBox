@@ -79,7 +79,6 @@ data class AppUiState(
     val unlockFlowState: UnlockFlowState = UnlockFlowState.Idle,
     val unlockElapsedSeconds: Int = 0,
     val usePointsForUnlock: Boolean = true,
-    val unlockFlowHidden: Boolean = false,
 
     // ── 统计 ──
     val signInDoneToday: Boolean = false,

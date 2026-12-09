@@ -1,11 +1,10 @@
-﻿package com.inonvation.campbox.ui.theme
+package com.inonvation.campbox.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
 
 // ── 绿色（默认） ──
@@ -250,9 +249,6 @@ fun DeviceControlTheme(
     content: @Composable () -> Unit,
 ) {
     val colorScheme = colorSchemeForTheme(colorTheme, darkTheme)
-    LaunchedEffect(colorTheme) {
-        HeaderGradients.updateForTheme(colorTheme)
-    }
     MaterialTheme(
         colorScheme = colorScheme,
         content = content,

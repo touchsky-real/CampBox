@@ -1,17 +1,10 @@
-﻿package com.inonvation.campbox.ui.screen
+package com.inonvation.campbox.ui.screen
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -60,11 +53,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -113,86 +104,6 @@ fun RunningIndicator(
     }
 }
 
-
-@Composable
-fun RollingDigits(
-    text: String,
-    style: TextStyle = MaterialTheme.typography.headlineMedium,
-    fontWeight: FontWeight = FontWeight.Bold,
-    color: Color = MaterialTheme.colorScheme.primary,
-    modifier: Modifier = Modifier,
-) {
-    val prevText = remember { mutableStateOf(text) }
-    LaunchedEffect(text) { prevText.value = text }
-
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        text.forEachIndexed { index, char ->
-            val prevChar = prevText.value.getOrNull(index)
-            if (char.isDigit()) {
-                val direction = if (
-                    prevChar != null && prevChar.isDigit() &&
-                    char.digitToInt() > prevChar.digitToInt()
-                ) 1 else -1
-                AnimatedContent(
-                    targetState = char,
-                    transitionSpec = {
-                        (slideInVertically(tween(200)) { direction * it / 3 } + fadeIn(tween(150)))
-                            .togetherWith(slideOutVertically(tween(200)) { -direction * it / 3 } + fadeOut(tween(150)))
-                            .using(SizeTransform(clip = false))
-                    },
-                    label = "Digit"
-                ) { ch ->
-                    Text(ch.toString(), style = style, fontWeight = fontWeight, color = color)
-                }
-            } else {
-                Text(char.toString(), style = style, fontWeight = fontWeight, color = color)
-            }
-        }
-    }
-}
-
-/**
- * 带滚动动画的 StatCard（数字版），使用 RollingDigits
- */
-@Composable
-fun RollingStatCard(
-    icon: ImageVector,
-    label: String,
-    text: String,
-    accentColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    Card(
-        modifier = modifier,
-        shape = CardShapes.smallCardCorner,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = Spacings.md, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(accentColor.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = label, modifier = Modifier.size(16.dp), tint = accentColor)
-            }
-            Spacer(Modifier.height(Spacings.sm))
-            RollingDigits(
-                text = text,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(text = label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
 
 /** 页面分区标题 */
 @Composable

@@ -1,4 +1,4 @@
-﻿package com.inonvation.campbox.ui.theme
+package com.inonvation.campbox.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -88,14 +88,6 @@ object HeaderGradients {
         _darkEnd = dEnd
     }
 }
-
-// Stat card indicator colors
-object StatColors {
-    val waterCount = Color(0xFF2E7DBA)
-    val waterAmount = Color(0xFFE8A838)
-    val totalWater = Color(0xFF4E6E5D)
-}
-
 
 // Log panel colors
 object LogColors {
