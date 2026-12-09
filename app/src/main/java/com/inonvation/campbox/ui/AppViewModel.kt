@@ -775,24 +775,6 @@ class AppViewModel(
 
     fun dismissWaterStats() { _state.update { it.copy(showWaterStats = false) } }
 
-    /**
-     * 重置接水记录：清空本机历史订单与累计数据，统计页保持打开并显示零值。
-     * 同时停用官方账单自动导入——否则下次启动同步会把账单灌回来，重置等于没重置。
-     */
-    fun resetWaterStats() {
-        repository.clearOrderHistory()
-        userPrefsStore?.setOfficialOrderImportEnabled(false)
-        _state.update {
-            it.copy(
-                orderHistory = emptyList(),
-                totalWaterCount = 0,
-                totalWaterSpending = "0.00",
-                waterStats = WaterUsageStats(),
-            )
-        }
-        showToast("已重置接水记录，自动同步官方账单一并关闭")
-    }
-
     /** 查看订单或返回 App 时读取真实账单；不会重发开水指令。 */
     fun refreshWaterOrders() {
         if (state.value.hasToken && !state.value.unlocking) repairPendingOrders()
@@ -800,11 +782,9 @@ class AppViewModel(
 
     /**
      * 启动后静默导入官方历史账单（每次启动都同步一次，按单号去重，只补缺）。
-     * 用于把用 CampBox 之前在官方 App 的接水记录并进统计。
-     * 用户重置记录后自动停用（见 resetWaterStats）；失败静默，不影响启动。
+     * 用于把用 CampBox 之前在官方 App 的接水记录并进统计；失败静默，不影响启动。
      */
     private fun importOfficialOrders() {
-        if (userPrefsStore?.isOfficialOrderImportEnabled() == false) return
         viewModelScope.launch {
             try {
                 val token = repository.localToken() ?: return@launch

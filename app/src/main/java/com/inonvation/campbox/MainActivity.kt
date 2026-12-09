@@ -264,7 +264,6 @@ private fun AppRoot(vm: AppViewModel) {
             recentOrders = state.orderHistory.take(10),
             hapticEnabled = state.hapticEnabled,
             onDismiss = vm::dismissWaterStats,
-            onReset = vm::resetWaterStats,
             onShowHistory = vm::showOrderHistory,
         )
     }

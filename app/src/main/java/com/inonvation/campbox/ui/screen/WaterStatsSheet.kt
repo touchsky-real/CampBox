@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,9 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -29,11 +29,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -72,20 +69,21 @@ fun WaterStatsBottomSheet(
     recentOrders: List<OrderHistoryItem>,
     hapticEnabled: Boolean,
     onDismiss: () -> Unit,
-    onReset: () -> Unit,
     onShowHistory: () -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    var showResetConfirm by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
         LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding(),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(
                 start = 20.dp, end = 20.dp, bottom = 24.dp,
             ),
@@ -99,10 +97,6 @@ fun WaterStatsBottomSheet(
                 ) {
                     Text("接水统计", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Row {
-                        TextButton(onClick = {
-                            scope.launch { sheetState.hide() }
-                            onShowHistory()
-                        }) { Text("历史订单", style = MaterialTheme.typography.labelMedium) }
                         TextButton(onClick = {
                             scope.launch { sheetState.hide() }
                             onDismiss()
@@ -174,7 +168,7 @@ fun WaterStatsBottomSheet(
 
             // ── 近 7 天柱状图 ──
             item(key = "weekly_title") {
-                SectionTitle("近 7 天")
+                SectionTitle("近 7 天（元）")
             }
             item(key = "weekly_chart") {
                 WeeklyBarChart(daily = stats.daily, peakIndex = stats.peakDayIndex)
@@ -223,55 +217,7 @@ fun WaterStatsBottomSheet(
                     RecentOrderRow(item)
                 }
             }
-
-            // ── 底部操作 ──
-            item(key = "reset") {
-                Column {
-                    Spacer(Modifier.height(Spacings.md))
-                    HorizontalDivider()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "重置后累计数据清零，历史订单一并清除",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            "重置记录",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier
-                                .clickable { showResetConfirm = true }
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                        )
-                    }
-                }
-            }
         }
-    }
-
-    if (showResetConfirm) {
-        AlertDialog(
-            onDismissRequest = { showResetConfirm = false },
-            title = { Text("重置接水记录") },
-            text = { Text("将清除本机的累计花费、次数和历史订单，清除后无法恢复。确定重置吗？") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showResetConfirm = false
-                    onReset()
-                }) { Text("重置", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showResetConfirm = false }) { Text("取消") }
-            },
-        )
     }
 }
 
@@ -359,19 +305,16 @@ private fun WeeklyBarChart(daily: List<WaterDayBar>, peakIndex: Int) {
     val normalColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
     val emptyColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
 
-    // 每日金额文字行（无消费不显示，避免一行 0 干扰；不足百元保留一位小数）
+    // 每日金额文字行（无消费不显示，避免一行 0 干扰；精确到分，单位见小节标题）
     Row(modifier = Modifier.fillMaxWidth()) {
         daily.forEachIndexed { index, bar ->
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Text(
-                    text = when {
-                        bar.spending.signum() <= 0 -> ""
-                        bar.spending >= BigDecimal(100) ->
-                            bar.spending.setScale(0, RoundingMode.HALF_UP).toPlainString()
-                        else -> bar.spending.setScale(1, RoundingMode.HALF_UP).toPlainString().removeSuffix(".0")
-                    },
+                    text = if (bar.spending.signum() <= 0) ""
+                    else bar.spending.setScale(2, RoundingMode.HALF_UP).toPlainString(),
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
                     color = if (index == peakIndex) highlightColor else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -384,12 +327,14 @@ private fun WeeklyBarChart(daily: List<WaterDayBar>, peakIndex: Int) {
             .height(88.dp),
     ) {
         val max = daily.maxOfOrNull { it.spending } ?: java.math.BigDecimal.ZERO
+        // 柱子与上方文字同格：每格宽 = 总宽 / 天数，柱子在格内居中，中心与文字完全重合
+        val cellWidth = size.width / daily.size
         val gap = 12.dp.toPx()
-        val barWidth = (size.width - gap * (daily.size - 1)) / daily.size
+        val barWidth = (cellWidth - gap).coerceAtLeast(8.dp.toPx())
         val corner = CornerRadius(4.dp.toPx(), 4.dp.toPx())
         val stubHeight = 4.dp.toPx()
         daily.forEachIndexed { index, bar ->
-            val left = index * (barWidth + gap)
+            val left = index * cellWidth + (cellWidth - barWidth) / 2f
             if (max.signum() == 0 || bar.spending.signum() == 0) {
                 // 无消费的日子画一条矮桩占位，保持节奏
                 drawRoundRect(
@@ -439,7 +384,7 @@ private fun TimeBucketChart(buckets: List<WaterTimeBucket>, peakIndex: Int) {
                     text = bucket.label,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.width(58.dp),
+                    modifier = Modifier.width(40.dp),
                 )
                 Canvas(
                     modifier = Modifier

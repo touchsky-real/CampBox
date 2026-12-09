@@ -445,7 +445,7 @@ private fun AccountStripRow(state: AppUiState, vm: AppViewModel, haptic: HapticF
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .weight(1f)
-                    // 长按查看本机接水统计（图表 + 重置记录）
+                    // 长按查看本机接水统计（图表）
                     .combinedClickable(onClick = {}, onLongClick = {
                         if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         vm.showWaterStats()
