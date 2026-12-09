@@ -8,6 +8,15 @@ import retrofit2.converter.moshi.MoshiConverterFactory
 
 class NotLoggedInException(message: String = "请先登录") : Exception(message)
 
+/**
+ * 服务端受理登录（code=0）但未返回任何凭证字段时的用户提示。
+ * code=0 时服务端也可能在 message 附带原因（如风控文案），拼进错误便于用户截图排查。
+ */
+internal fun loginNoCredentialMessage(resp: ApiEnvelope<*>): String = buildString {
+    append("服务端受理了登录请求但未返回凭证，请稍后重试，或先用官方胖乖生活 App 登录一次")
+    resp.message?.takeIf { it.isNotBlank() }?.let { append("（服务端提示：$it）") }
+}
+
 class AppRepository(
     private val tokenStore: TokenStore,
     private val orderHistoryStore: OrderHistoryStore,
@@ -51,14 +60,7 @@ class AppRepository(
         val resp = api.login(phone = phone, verify = code)
         // 业务失败（code 非 0/200）直接抛出服务端原始提示，如“操作频繁”“账号受限”，便于用户截图排查
         resp.throwIfFailed()
-        val token = resp.data?.resolvedToken()
-            ?: error(
-                buildString {
-                    append("服务端受理了登录请求但未返回凭证，请稍后重试，或先用官方胖乖生活 App 登录一次")
-                    // code=0 时服务端也可能在 message 附带原因（如风控文案），拼进错误便于截图排查
-                    resp.message?.takeIf { it.isNotBlank() }?.let { append("（服务端提示：$it）") }
-                },
-            )
+        val token = resp.data?.resolvedToken() ?: error(loginNoCredentialMessage(resp))
         tokenStore.saveToken(token)
         return token
     }
