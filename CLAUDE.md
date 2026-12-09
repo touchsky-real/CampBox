@@ -1,6 +1,8 @@
 # CampBox 速查
 
-面向江西水利电力大学的校园生活助手（胖乖生活开水 + 校园网认证 + 趣智校园淋浴），基于 [wzs0512/qiekj-android](https://github.com/wzs0512/qiekj-android) 重构。Jetpack Compose + Material3 UI，OkHttp 网络层，R8 全模式压缩。校园网认证模块写死太原理工 ePortal（`drcom.tyut.edu.cn`），换校需改 `CampusNetRunner.kt` 里的域名与网关 IP。
+校园生活助手（胖乖生活开水 + 校园网认证 + 趣智校园淋浴），基于 [wzs0512/qiekj-android](https://github.com/wzs0512/qiekj-android) 重构。Jetpack Compose + Material3 UI，OkHttp 网络层，R8 全模式压缩。
+
+**学校适配范围**：除校园网外全部全国通用（胖乖、趣智不写死学校，趣智 projectId 从登录响应动态读取）；仅校园网模块写死太原理工 ePortal，登录入口与 eportal 接口走 HTTP（认证前网关会掐断 HTTPS），换校需改 `CampusNetRunner.kt` 与 `CampusPortalPolicy.kt`。
 
 ## 首要原则
 
@@ -37,7 +39,7 @@
 | `ui/screen/Components.kt` | 跨页面共享组件 |
 | `ui/theme/AppStyles.kt` | UI 间距/颜色常量 |
 | `data/` | API 接口、Repository、Store、Model |
-| `data/CampusNet*.kt` + `ui/campus/` | 校园网 Dr.COM ePortal 自动认证（编码与登录参数纯函数在 `CampusNetProtocol.kt`，账号加密存储在 `CampusNetStore.kt`） |
+| `data/CampusNet*.kt` | 校园网 Dr.COM ePortal 自动认证（编码与登录参数纯函数在 `CampusNetProtocol.kt`，入口 URL 在 `CampusPortalPolicy.kt`，账号加密存储在 `CampusNetStore.kt`；「网页登录」跳系统浏览器） |
 | `data/SignInRunner.kt` | 每日签到执行逻辑（签名路径从请求 URL 推导） |
 | `data/DeviceIdProvider.kt` | 全局稳定设备标识（模拟 OAID，设备风控用；重置后请求须现读新值） |
 | `data/WaterLocationProvider.kt` | 开水位置风控定位 |
@@ -82,7 +84,7 @@ CI 配置了 `KEYSTORE_BASE64` 等 4 个 GitHub Secrets 时，Release 构建自�
 
 - `ApiConfig` 中 `ANDROID_SECRET` / `ALIPAY_SECRET` 是接口签名密钥
 - 胖乖登录/请求统一带 `DeviceIdProvider` 生成的稳定 deviceId（设备维度风控）；重置设备标识后必须现读新值，不能缓存
-- 洗澡·趣智校园：本校宿舍设备多为蓝牙款（`communicationTypeId=0`），走手机蓝牙直控（`QzxyBtProtocol.kt` + `QzxyBtClient.kt`），云端 tcpDevice 接口永远报「设备不在线」；结算上传前校验消费记录完整性（≥42 字节），截断状态包（<23 字节）拒绝解析
+- 洗澡·趣智校园：支持联网款（云端 tcpDevice 下发）与蓝牙款（`communicationTypeId=0`，手机蓝牙直控 `QzxyBtProtocol.kt` + `QzxyBtClient.kt`，云端接口永远报「设备不在线」）两类设备；太原理工宿舍真机验证为蓝牙款。结算上传前校验消费记录完整性（≥42 字节），截断状态包（<23 字节）拒绝解析
 - 校园网账号与登录 token 均用 EncryptedSharedPreferences 落盘，明文历史文件首次读取自动迁移
 - 不要上传个人 Token、抓包文件、签名密钥到公开仓库
 - Lint 禁用了 `NullSafeMutableLiveData`、`RememberInComposition`、`FrequentlyChangingValue`、`AutoboxingStateCreation`

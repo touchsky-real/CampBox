@@ -4,13 +4,15 @@
 
 基于 [wzs0512/qiekj-android](https://github.com/wzs0512/qiekj-android) 重构的校园生活助手（上游为饮水机积分助手）。Jetpack Compose + Material3 UI，OkHttp 网络层，R8 全模式压缩，Release 包约 2MB。
 
+**学校适配范围**：除校园网模块外全部全国通用——喝水（胖乖生活）、洗澡（趣智校园）、快捷方式不写死任何学校（趣智 projectId 从登录响应动态读取）。只有 `data/CampusNet*.kt` 写死太原理工大学（域名、网关 AC IP、Wi-Fi 名判断），换校只改这一处。
+
 两个平台账号相互独立，界面上也是平权的三个功能：
 
 - **喝水 · 胖乖生活** — 开水、积分、小票、签到
 - **洗澡 · 趣智校园** — 淋浴热水器控制（登录、绑定设备、开关阀、结算）
 - **快捷方式** — 用户自定义的常用链接，与平台无关
 
-注意：本校（江西水利电力大学）宿舍热水器多为**蓝牙款**，服务器无法远程开阀，由手机蓝牙直连设备开阀（`QzxyBtClient`），见「参考项目」一节。
+注意：趣智校园支持联网款（云端下发）与蓝牙款（手机直连）两类设备。太原理工宿舍热水器经真机验证多为**蓝牙款**，服务器无法远程开阀，由手机蓝牙直连设备开阀（`QzxyBtClient`），见「参考项目」一节；其他学校以设备实际类型为准。
 
 ## 首要原则
 
@@ -69,7 +71,7 @@ adb connect <IP>:5555          # 连接无线调试
 | `ui/screen/Components.kt` | 跨页面共享组件（含分区小标题 `SectionLabel`） |
 | `ui/theme/AppStyles.kt` | UI 间距/颜色常量（含 `CardShapes.cardCorner`） |
 | `data/SignInRunner.kt` | 每日签到执行逻辑 |
-| `data/CampusNet*.kt` + `ui/campus/` | 校园网 Dr.COM Portal 认证：域名 `drcom.tyut.edu.cn` 与网关 IP 写死在代码里，仅太原理工可用，换校需改这两处 |
+| `data/CampusNet*.kt` | 校园网 Dr.COM Portal 认证，**全项目唯一写死学校的模块**（域名 `drcom.tyut.edu.cn` 与网关 IP，仅太原理工可用，换校需改这两处）；登录入口与 eportal 走 HTTP（认证前网关会掐断 HTTPS），「网页登录」跳系统浏览器 |
 | `data/` | API 接口、Repository、Store、Models |
 | `data/qzxy/` | 趣智校园模块：ApiConfig、Models（含独立响应包）、AuthStore、QzxyApi、QzxyRepository、BLE 扫描器、蓝牙直控（BtProtocol 帧协议 / BtClient GATT 通道） |
 
@@ -86,7 +88,7 @@ adb connect <IP>:5555          # 连接无线调试
 - 该项目仅在金华职业技术大学（projectId=905）验证过，适配其他学校看其 README「适配你的学校」章节
 - 上游新进展（2026-12 核对）：v3.1.2（常用设备收藏、饮水机/跨项目账单、余额切换）与 v3.2.0（插件系统、支付宝小程序入口）未合并；PR #11 的蓝牙协议加固已比对——28 字节短状态帧 CampBox 的 `parseDeviceState` 结构本就兼容，截断包防御与结算上传完整性防护已移植
 
-**蓝牙款设备（本校关键发现，2026-09-06；蓝牙直控已于 v3.1.x 实现）**：趣智存在两套控制协议——云端 4G 款走 `/order/tcpDevice/...`（linyu 已实现），蓝牙款（`communicationTypeId=0`）需手机经典蓝牙直发指令，从不连云端，走 tcpDevice 永远报"设备不在线"。本校宿舍设备即蓝牙款，App 通过 `data/qzxy/QzxyBtProtocol.kt`（帧协议）+ `QzxyBtClient.kt`（GATT 通道）直连开阀/关阀；逆向细节见 `docs/qzxy-bt-protocol.md` 与 `docs/linyu-merge-plan.md` 第十章。
+**蓝牙款设备（太原理工关键发现，2026-09-06；蓝牙直控已于 v3.1.x 实现）**：趣智存在两套控制协议——云端 4G 款走 `/order/tcpDevice/...`（linyu 已实现），蓝牙款（`communicationTypeId=0`）需手机经典蓝牙直发指令，从不连云端，走 tcpDevice 永远报"设备不在线"。太原理工宿舍设备即蓝牙款，App 通过 `data/qzxy/QzxyBtProtocol.kt`（帧协议）+ `QzxyBtClient.kt`（GATT 通道）直连开阀/关阀；逆向细节见 `docs/qzxy-bt-protocol.md` 与 `docs/linyu-merge-plan.md` 第十章。
 
 ## 代码规范
 

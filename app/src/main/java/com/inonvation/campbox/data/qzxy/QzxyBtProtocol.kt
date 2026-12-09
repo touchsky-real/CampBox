@@ -7,7 +7,7 @@ import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * 趣智蓝牙款设备帧协议（凯路创新水控，逆向自公开资料；本校真机闭环验证过的版本）。
+ * 趣智蓝牙款设备帧协议（凯路创新水控，逆向自公开资料；太原理工真机闭环验证过的版本）。
  *
  * 协议来源与验证记录见 docs/qzxy-bt-protocol.md。帧结构：
  *
@@ -27,7 +27,7 @@ import javax.crypto.spec.SecretKeySpec
  *
  * 可信度锚点：唯一实测样本是查询设备命令 `60000480230000a316`，单元测试钉的是
  * 「与该样本逐字节一致」；其余偏移由官方 iOS SDK 反汇编与看雪反编译双源印证，
- * 并在本校设备上跑通（开阀出水、结算 ¥0.04、清除回空闲）。
+ * 并在太原理工设备上跑通（开阀出水、结算 ¥0.04、清除回空闲）。
  */
 object QzxyBtProtocol {
 
@@ -250,7 +250,7 @@ object QzxyBtProtocol {
         val deviceState = payload[19].toInt() and 0xFF
 
         return when {
-            // 长包：本校实测 48 字节，随机数四字节在 [24..27]
+            // 长包：太原理工实测 48 字节，随机数四字节在 [24..27]
             payload.size >= 31 -> BtDeviceState(
                 projectId = projectId,
                 deviceId = deviceId,
@@ -297,7 +297,7 @@ object QzxyBtProtocol {
      *
      * 字段偏移有两份独立来源互相印证：官方 iOS SDK 的
      * `setConsumptionDetailsFromData:` 反汇编与看雪分析里 analyWaterDatas 的反编译完全一致。
-     * [tac] 只在 63 字节长记录里出现；本校设备回 42 字节短记录，拿不到它。
+     * [tac] 只在 63 字节长记录里出现；太原理工设备回 42 字节短记录，拿不到它。
      */
     data class BtConsumptionRecord(
         /** 时间序号 yyMMddHHmmss（BCD），一条记录的唯一标识 */
@@ -377,7 +377,7 @@ object QzxyBtProtocol {
      * 设备清除命令要的「记录摘要」：时间序号 + 项目号 + 设备号 + 账号号 + 使用次数，共 22 字节。
      *
      * 不是猜的：服务端凭据 clData 解密后的第二段就是这个布局，把它发进设备，
-     * 设备立刻回到空闲（本校真机验证）。所以清除不必依赖服务端凭据——
+     * 设备立刻回到空闲（太原理工真机验证）。所以清除不必依赖服务端凭据——
      * 从刚读回的记录里切片就够，记录早已结算过、上传被拒时照样能清。
      */
     fun recordDigest(record: ByteArray): ByteArray? {

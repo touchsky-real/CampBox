@@ -292,7 +292,7 @@ class QzxyRepository(
         return QzxyStopResult(consumeMoney = consumeMoney, consumeTime = consumeTime)
     }
 
-    // ── 蓝牙直控（communicationTypeId=0 的设备，流程对齐 JUWP-schedule 本校真机验证版）──
+    // ── 蓝牙直控（communicationTypeId=0 的设备，流程对齐 JUWP-schedule 太原理工真机验证版）──
 
     @Volatile
     private var btClient: QzxyBtClient? = null
@@ -388,7 +388,7 @@ class QzxyRepository(
             var state = queryDeviceState(client)
                 ?: error("热水器没有回应（可能已被他人使用或不在身边）")
 
-            // 设备不是空闲态时按状态分流：待采集的旧记录就地代为结算，是本校设备最常见的卡点；
+            // 设备不是空闲态时按状态分流：待采集的旧记录就地代为结算，是太原理工设备最常见的卡点；
             // 结算中（状态 6）要等几秒；其余状态如实报告
             if (state.deviceState != QzxyBtProtocol.STATE_IDLE) {
                 when (state.deviceState) {

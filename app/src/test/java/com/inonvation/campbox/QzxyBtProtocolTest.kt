@@ -11,7 +11,7 @@ import org.junit.Test
 
 /**
  * 趣智蓝牙款帧协议。样本与固定向量均来自已真机闭环验证的实现（JUWP-schedule，
- * 本校设备开阀出水、结算 ¥0.04、清除回空闲），改协议这一组会先红。
+ * 太原理工设备开阀出水、结算 ¥0.04、清除回空闲），改协议这一组会先红。
  */
 class QzxyBtProtocolTest {
 
@@ -141,7 +141,7 @@ class QzxyBtProtocolTest {
 
     @Test
     fun `长包解析出四字节随机数与协议版本`() {
-        // 本校实测 48 字节长包：随机数 [24..27]，状态 [28]，主类型 [29]，子类型 [30]，协议版本 [19]
+        // 太原理工实测 48 字节长包：随机数 [24..27]，状态 [28]，主类型 [29]，子类型 [30]，协议版本 [19]
         val bytes = deviceStatePayload(48)
         byteArrayOf(0xDE.toByte(), 0xAD.toByte(), 0xBE.toByte(), 0xEF.toByte()).copyInto(bytes, 24)
         bytes[19] = 0x01

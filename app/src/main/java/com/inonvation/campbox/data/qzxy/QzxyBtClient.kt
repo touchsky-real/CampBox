@@ -25,9 +25,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * 趣智蓝牙款设备的低功耗蓝牙（GATT）通道。
  *
- * 为什么必须走 GATT 而不是经典蓝牙 SPP：本校实测去连 `KLCXKJ-Water` 会触发系统配对
+ * 为什么必须走 GATT 而不是经典蓝牙 SPP：太原理工实测去连 `KLCXKJ-Water` 会触发系统配对
  * 并报「PIN 码或通行密钥不正确」，随后 socket 读取失败——设备的广播是低功耗蓝牙广播，
- * 不是串口透传设备。2026-09-27 在本校设备上读回的服务表，答案是 Microchip/ISSC 蓝牙透传服务：
+ * 不是串口透传设备。2026-09-27 在太原理工设备上读回的服务表，答案是 Microchip/ISSC 蓝牙透传服务：
  *
  * | 特征值 | 属性 | 用途 |
  * |---|---|---|
