@@ -1,8 +1,11 @@
 package com.inonvation.campbox.data
 
+import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+
+private const val TAG = "CampBoxBill"
 
 internal fun OrderDetailData.hasBillAmount(): Boolean =
     tradeOrderItem.firstOrNull()?.originPrice?.toBigDecimalOrNull()?.signum()?.let { it >= 0 } == true
@@ -39,7 +42,8 @@ internal suspend fun settleWaterBill(
             throw e
         } catch (e: TokenExpiredException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "order/sync 触发失败（第 $syncUsed 次）: ${e.javaClass.simpleName}: ${e.message}")
             false
         }
     }
@@ -55,12 +59,14 @@ internal suspend fun settleWaterBill(
                     detail = existing
                     return true
                 }
+                Log.i(TAG, "按订单号查到账单但金额未出（orderId=$orderId）")
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: TokenExpiredException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "按订单号查询账单失败: ${e.javaClass.simpleName}: ${e.message}")
         }
         return false
     }
@@ -79,7 +85,8 @@ internal suspend fun settleWaterBill(
                     throw e
                 } catch (e: TokenExpiredException) {
                     throw e
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Log.w(TAG, "创建后付订单失败（第 $attempt 次）: ${e.javaClass.simpleName}: ${e.message}")
                 }
                 // 设备可能已自动结算；建单超时不能阻止读取已经生成的账单。
                 if (orderId.isBlank() && findExisting()) return@withTimeoutOrNull
@@ -101,7 +108,8 @@ internal suspend fun settleWaterBill(
                     throw e
                 } catch (e: TokenExpiredException) {
                     throw e
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Log.w(TAG, "查询订单详情失败（第 $attempt 次，orderId=$orderId）: ${e.javaClass.simpleName}: ${e.message}")
                 }
                 if (detail == null && findExisting()) return@withTimeoutOrNull
                 if (detail == null && attempt < detailAttempts) delay(retryMillis)

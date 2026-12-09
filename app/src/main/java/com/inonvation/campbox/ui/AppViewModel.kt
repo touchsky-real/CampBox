@@ -130,6 +130,7 @@ class AppViewModel(
                 refreshDevices()
                 refreshTodayWater()
                 repairPendingOrders()
+                importOfficialOrders()
             },
             showToast = ::showToast,
             showError = ::showError,
@@ -302,6 +303,7 @@ class AppViewModel(
             refreshBalance()
             refreshTodayWater()
             repairPendingOrders()
+            importOfficialOrders()
         }
         // 打开 App 时自动签到
         autoSignInOnLaunch()
@@ -693,7 +695,11 @@ class AppViewModel(
         _state.update { it.copy(totalWaterCount = totals.confirmedCount, totalWaterSpending = totals.spendingText) }
     }
 
-    /** 启动时自动补查历史待确认订单：查到账单就回填真实金额，失败静默不影响启动 */
+    /**
+     * 启动时自动补查历史待确认订单：先走建单流程，修不好的再与官方账单列表核对。
+     * 官方账单查到已出账 → 回填真实金额；确认服务端无账单 → 标记弃单不再补查。
+     * 全程静默，修复成功用 Toast 轻提示；登录失效由启动时的余额/设备请求负责提示。
+     */
     private fun repairPendingOrders(retryRecent: Boolean = false) {
         if (pendingOrdersRepairJob?.isActive == true && !retryRecent) return
         pendingOrdersRepairJob?.cancel()
@@ -718,8 +724,30 @@ class AppViewModel(
                     }
                     if (repository.localToken() != token) return@launch
                     if (repaired > 0) refreshBalance(silent = true)
-                    val history = repository.orderHistory()
-                    if (history.none { !it.usageConfirmed || it.originPrice == "-" }) return@launch
+                    // 建单流程修不好的（孤儿单/已弃单）改用官方账单列表核对兜底
+                    val historyAfterRepair = repository.orderHistory()
+                    val stillPending = historyAfterRepair.filter { !it.usageConfirmed || it.originPrice == "-" }
+                    if (stillPending.isNotEmpty()) {
+                        val (reconciled, abandoned, unresolved) =
+                            repository.reconcilePendingWithOfficial(token = token)
+                        if (repository.localToken() != token) return@launch
+                        if (reconciled + abandoned > 0) {
+                            val history = repository.orderHistory()
+                            val totals = repository.waterHistoryTotals()
+                            _state.update { state -> state.withRepairedWaterOrders(history, totals) }
+                        }
+                        if (reconciled > 0) refreshBalance(silent = true)
+                        // 用户无需盯补查过程：修好一笔轻提示一笔，弃单不打扰
+                        for (item in repository.orderHistory()) {
+                            if (item.orderNo in stillPending.map { it.orderNo } &&
+                                item.usageConfirmed && !item.abandoned && item.originPrice != "-"
+                            ) {
+                                showToast("上一单账单已确认 ¥${item.originPrice}")
+                            }
+                        }
+                        if (unresolved.isEmpty()) return@launch
+                    }
+                    if (historyAfterRepair.none { !it.usageConfirmed || it.originPrice == "-" }) return@launch
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -734,7 +762,6 @@ class AppViewModel(
         refreshWaterOrders()
     }
 
-    /** 查看订单或返回 App 时读取真实账单；不会重发开水指令。 */
     /** 长按累计花费进入接水统计：数据与「累计花费」同源，打开时现算 */
     fun showWaterStats() {
         _state.update {
@@ -763,9 +790,46 @@ class AppViewModel(
         showToast("已重置接水记录，自动同步官方账单一并关闭")
     }
 
-
+    /** 查看订单或返回 App 时读取真实账单；不会重发开水指令。 */
     fun refreshWaterOrders() {
         if (state.value.hasToken && !state.value.unlocking) repairPendingOrders()
+    }
+
+    /**
+     * 启动后静默导入官方历史账单（每次启动都同步一次，按单号去重，只补缺）。
+     * 用于把用 CampBox 之前在官方 App 的接水记录并进统计。
+     * 用户重置记录后自动停用（见 resetWaterStats）；失败静默，不影响启动。
+     */
+    private fun importOfficialOrders() {
+        if (userPrefsStore?.isOfficialOrderImportEnabled() == false) return
+        viewModelScope.launch {
+            try {
+                val token = repository.localToken() ?: return@launch
+                val orders = repository.fetchOfficialOrders(token = token)
+                if (repository.localToken() != token) return@launch
+                if (orders.isEmpty()) return@launch
+                val before = repository.waterHistoryTotals()
+                repository.mergeOfficialOrders(orders)
+                val after = repository.waterHistoryTotals()
+                if (after.confirmedCount != before.confirmedCount ||
+                    after.spending.compareTo(before.spending) != 0
+                ) {
+                    _state.update {
+                        it.copy(
+                            orderHistory = repository.orderHistory(),
+                            totalWaterCount = after.confirmedCount,
+                            totalWaterSpending = after.spendingText,
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: TokenExpiredException) {
+                // 登录失效由余额/设备请求统一提示
+            } catch (_: Exception) {
+                // 历史导入失败保持静默：本地已有记录照常展示
+            }
+        }
     }
 
     fun onResume() {
@@ -789,6 +853,8 @@ class AppViewModel(
             }
         }
     }
+
+    /** 手动检查更新：设置页入口，无论是否勾选「不再提醒」都弹窗，结果用 Toast 反馈 */
     fun checkUpdate() {
         if (_state.value.updateChecking) return
         _state.update { it.copy(updateChecking = true) }

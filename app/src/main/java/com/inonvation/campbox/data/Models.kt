@@ -1,5 +1,6 @@
 package com.inonvation.campbox.data
 
+import java.math.BigDecimal
 import com.squareup.moshi.Json
 
 data class ApiEnvelope<T>(
@@ -113,6 +114,8 @@ data class OrderDetailData(
 
 data class TradeOrderItem(
     val originPrice: String? = null,
+    // order/list 明细里的实付金额；order/detail 不返回该字段，保持可空
+    val realPrice: String? = null,
 )
 
 data class PromotionItem(
@@ -156,9 +159,9 @@ data class OrderHistoryItem(
     val usageConfirmed: Boolean = true,
     val note: String? = null,
     val pointsUsedPoints: String? = null,
+    val pointsUnusedReason: String? = null,
     // 补查确认服务端无此账单（未支付/支付超时/查无此单）后置 true：不再补查，花费按 0 计
     val abandoned: Boolean = false,
-    val pointsUnusedReason: String? = null,
 ) {
     fun toUnlockResult(): UnlockResult = UnlockResult(
         orderNo = orderNo,
@@ -168,12 +171,36 @@ data class OrderHistoryItem(
         integralCost = integralCost,
         otherPromotions = otherPromotions,
         completedAt = completedAt,
-        usageConfirmed = usageConfirmed,
         note = note,
+        usageConfirmed = usageConfirmed,
         pointsUsedPoints = pointsUsedPoints,
         pointsUnusedReason = pointsUnusedReason,
     )
 }
+
+// ── order/list（官方「我的订单」接口）响应模型 ──
+// 官方以 orderStatus 分页（100=待付款、500=已支付、1000=已完成），displayTag 按类目过滤。
+data class OrderListData(
+    val items: List<OrderListItem> = emptyList(),
+    val total: Int = 0,
+)
+
+data class OrderListItem(
+    val id: String? = null,
+    val orderNo: String? = null,
+    // 0=未支付 1=支付超时 2=已支付 3=已完成 4=退款中 5=已退款（官方 OrderMyAdapter 状态表）
+    val orderStatus: Int? = null,
+    val machineName: String? = null,
+    // 设备类目（用于确认导入的是饮水单；字段缺失时不拦截，靠 displayTag 服务端过滤兜底）
+    val machineFunctionId: String? = null,
+    val machineFunctionName: String? = null,
+    val createTime: String? = null,
+    val payTime: String? = null,
+    val payPrice: String? = null,
+    val orderType: Int? = null,
+    val combineNo: String? = null,
+    val tradeOrderItem: List<TradeOrderItem> = emptyList(),
+)
 
 class UnlockException(
     message: String,

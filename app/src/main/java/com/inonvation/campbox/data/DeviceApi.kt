@@ -137,4 +137,18 @@ interface DeviceApi {
         @Field("payType") payType: String,
         @Field("token") token: String,
     ): ApiEnvelope<OrderSyncData>
+
+    /**
+     * 官方「我的订单」列表：按类目（displayTag=003 饮水）分页拉取账单。
+     * orderStatus 传空串表示全部状态；实付金额在 tradeOrderItem.realPrice。
+     */
+    @FormUrlEncoded
+    @POST("order/list")
+    suspend fun orderList(
+        @Field("page") page: String,
+        @Field("pageSize") pageSize: String,
+        @Field("orderStatus") orderStatus: String = "",
+        @Field("displayTag") displayTag: String = "003",
+        @Field("token") token: String,
+    ): ApiEnvelope<OrderListData>
 }

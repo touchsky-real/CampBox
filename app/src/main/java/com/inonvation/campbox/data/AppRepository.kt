@@ -5,6 +5,7 @@ import kotlinx.coroutines.delay
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
+import java.math.BigDecimal
 
 class NotLoggedInException(message: String = "请先登录") : Exception(message)
 
@@ -218,6 +219,7 @@ class AppRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            android.util.Log.w(TAG, "设备状态轮询异常降级为待确认: ${e.javaClass.simpleName}: ${e.message}")
             WaterUsageOutcome.Pending(
                 if (e is TokenExpiredException) "登录已失效，请重新登录后在胖乖生活核对本次订单"
                 else "暂时无法确认设备状态，请在胖乖生活核对本次订单",
@@ -419,7 +421,8 @@ class AppRepository(
         val now = System.currentTimeMillis()
         val targets = orderHistory()
             .filter {
-                (!it.usageConfirmed || it.originPrice == "-") &&
+                !it.abandoned &&
+                    (!it.usageConfirmed || it.originPrice == "-") &&
                     now - it.completedAt <= REPAIR_MAX_AGE_DAYS * 86_400_000L
             }
             .sortedByDescending { it.orderNo == preferredOrderNo }
@@ -444,7 +447,8 @@ class AppRepository(
                 throw e
             } catch (e: TokenExpiredException) {
                 break
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                android.util.Log.w(TAG, "补查 ${item.orderNo} 失败: ${e.javaClass.simpleName}: ${e.message}")
             }
             delay(REPAIR_INTERVAL_MS)
         }
@@ -457,8 +461,14 @@ class AppRepository(
             knownOrderId = item.orderId, createAttempts = 1, detailAttempts = 2,
             label = "", timeoutMillis = 20_000, stopOnTokenExpired = true,
         )
-        if (detail == null) return null
-        if (!detail.hasBillAmount()) return null // 账单还没出，下次启动再试
+        if (detail == null) {
+            android.util.Log.i(TAG, "补查 ${item.orderNo}：未取到账单（orderId=$orderId），下次再试")
+            return null
+        }
+        if (!detail.hasBillAmount()) {
+            android.util.Log.i(TAG, "补查 ${item.orderNo}：账单金额未出，下次再试")
+            return null // 账单还没出，下次启动再试
+        }
         // hasBillAmount 只保证首项金额非负可解析；显式判空防契约破坏后被空 catch 静默吞掉
         val originPrice = detail.tradeOrderItem.firstOrNull()?.originPrice?.takeIf {
             it.isNotBlank() && it.toBigDecimalOrNull() != null
@@ -474,6 +484,7 @@ class AppRepository(
                 .filter { it.promotionType != 4 && it.promotionType != 8 }
                 .map { PromotionItem(promotionType = it.promotionType, discountAmount = it.discountAmount) },
             usageConfirmed = true,
+            abandoned = false,
             note = null,
             pointsUsedPoints = null,
             pointsUnusedReason = if (usedPoints) null else item.pointsUnusedReason,
@@ -484,6 +495,123 @@ class AppRepository(
         check(orderNo.isNullOrBlank() || orderNo == expectedOrderNo) { "返回账单与本次订单不一致" }
         return this
     }
+
+    // ── 官方账单列表（order/list）──
+
+    /** 单页原始账单；second 为服务端返回的总条数 */
+    private suspend fun fetchOfficialOrderPage(page: Int, token: String): Pair<List<OrderListItem>, Int> {
+        val resp = api.orderList(
+            page = page.toString(),
+            pageSize = OFFICIAL_PAGE_SIZE.toString(),
+            orderStatus = "",
+            displayTag = OFFICIAL_DISPLAY_TAG,
+            token = token,
+        )
+        resp.throwIfFailed()
+        val data = resp.requireData()
+        return data.items to data.total
+    }
+
+    /** 官方账单原始分页扫描结果：items 为全部状态条目，scannedAll 表示已确认扫完全部账单 */
+    private data class OfficialScan(val items: List<OrderListItem>, val scannedAll: Boolean)
+
+    /**
+     * 逐页拉取官方饮水账单（displayTag=003，全部状态）。
+     * 服务端 total 字段不可信（实测 40 条却报 total=1），终止只认「短页/空页/无新单号」；
+     * 翻到页数上限仍未见短页时 scannedAll=false，核对端据此不判弃单。
+     */
+    private suspend fun scanOfficialOrders(maxPages: Int, token: String): OfficialScan {
+        val all = mutableListOf<OrderListItem>()
+        val seenOrderNos = mutableSetOf<String>()
+        for (page in 1..maxPages) {
+            val (items, total) = fetchOfficialOrderPage(page, token)
+            android.util.Log.i(TAG, "order/list 第 $page 页：${items.size} 条（服务端 total=$total，累计 ${all.size + items.size}）")
+            if (items.isEmpty()) return OfficialScan(all, scannedAll = true)
+            val newNos = items.mapNotNull { it.orderNo?.takeIf(String::isNotBlank) }.filter { it !in seenOrderNos }
+            seenOrderNos += newNos
+            all += items
+            if (newNos.isEmpty()) {
+                // 服务端无视翻页参数原地重复：继续翻只会拿到相同数据，且无法证明扫完
+                android.util.Log.w(TAG, "order/list 第 $page 页无新订单，停止翻页（未确认扫完）")
+                return OfficialScan(all, scannedAll = false)
+            }
+            // 短页 = 最后一页（服务端实际遵守 pageSize 时）
+            if (items.size < OFFICIAL_PAGE_SIZE) return OfficialScan(all, scannedAll = true)
+        }
+        android.util.Log.w(TAG, "order/list 翻到 $maxPages 页上限仍未见到短页")
+        return OfficialScan(all, scannedAll = false)
+    }
+
+    /** 拉取官方饮水账单并换算为本机记录格式（只含已出账单） */
+    suspend fun fetchOfficialOrders(maxPages: Int = OFFICIAL_MAX_PAGES, token: String = requireToken()): List<OrderHistoryItem> =
+        scanOfficialOrders(maxPages, token).items.mapNotNull { OfficialOrderReconcile.toHistoryItem(it) }
+
+    /**
+     * 用官方账单列表核对本机待确认订单（启动补查的后置兜底）。
+     * 刚打完水 2 小时内的单不判弃单——账单没出可能是服务端延迟，不是没账。
+     * 核对成功/判弃单的直接落库并从返回列表剔除，其余保持待确认。
+     * 返回 (修复笔数, 判弃单笔数, 仍未确认的记录)。
+     */
+    suspend fun reconcilePendingWithOfficial(
+        maxPages: Int = OFFICIAL_MAX_PAGES,
+        onRepaired: (OrderHistoryItem) -> Unit = {},
+        token: String = requireToken(),
+        nowMillis: Long = System.currentTimeMillis(),
+    ): Triple<Int, Int, List<OrderHistoryItem>> {
+        val pending = orderHistory().filter { !it.usageConfirmed || it.originPrice == "-" }
+        if (pending.isEmpty()) return Triple(0, 0, emptyList())
+        val scan = scanOfficialOrders(maxPages, token)
+        val byOrderNo = scan.items.mapNotNull { item ->
+            item.orderNo?.takeIf { it.isNotBlank() }?.let { it to item }
+        }.toMap()
+        // 扫描确认覆盖全部账单才能凭「列表里没有」判弃单
+        val scannedAll = scan.scannedAll
+        var repaired = 0
+        var abandonedCount = 0
+        val unresolved = mutableListOf<OrderHistoryItem>()
+        for (item in pending) {
+            // 冷静期：新单账单未出（服务端延迟）与「永远没账」现在还分不清，2 小时内不判弃单
+            val inCooldown = nowMillis - item.completedAt < ABANDON_COOLDOWN_MS
+            val verdict = OfficialOrderReconcile.reconcile(item, byOrderNo[item.orderNo], scannedAll)
+            val updated = when {
+                verdict is OfficialOrderReconcile.Verdict.NoBill && inCooldown -> null
+                else -> when (verdict) {
+                    is OfficialOrderReconcile.Verdict.Billed -> item.copy(
+                        orderId = verdict.orderId.ifBlank { item.orderId },
+                        originPrice = verdict.paid.setScale(2, BigDecimal.ROUND_HALF_UP).toPlainString(),
+                        ticketCost = "-",
+                        integralCost = "-",
+                        otherPromotions = emptyList(),
+                        usageConfirmed = true,
+                        abandoned = false,
+                        note = "来自官方账单，抵扣明细未提供",
+                    )
+                    is OfficialOrderReconcile.Verdict.NoBill -> item.copy(
+                        usageConfirmed = false,
+                        abandoned = true,
+                        note = "服务端无此账单，不再补查",
+                    )
+                    OfficialOrderReconcile.Verdict.Undecided -> null
+                }
+            }
+            if (updated == null) {
+                unresolved += item
+                continue
+            }
+            // 请求期间可能退出登录/清空历史，落库前再验一次仍存在
+            if (orderHistory().none { it.orderNo == item.orderNo }) continue
+            orderHistoryStore.replace(updated)
+            if (!updated.abandoned) {
+                repaired++
+                onRepaired(updated)
+            } else {
+                abandonedCount++
+            }
+        }
+        return Triple(repaired, abandonedCount, unresolved)
+    }
+
+    fun mergeOfficialOrders(orders: List<OrderHistoryItem>) = orderHistoryStore.mergeAll(orders)
 
     // wrap 抛出的 IllegalStateException 丢失步骤上下文，未包装异常时用 currentStep 兜底
     private fun throwDiagnosed(original: Throwable, step: String): Nothing {
@@ -541,12 +669,21 @@ class AppRepository(
     }
 
     internal companion object {
+        private const val TAG = "CampBoxBill"
         const val WATER_CATEGORY_CODE = "04"
         private const val PENDING_CREATE_ATTEMPTS = 4
         private const val PENDING_DETAIL_ATTEMPTS = 6
         private const val REPAIR_MAX_AGE_DAYS = 7
         private const val REPAIR_MAX_ORDERS = 10
         private const val REPAIR_INTERVAL_MS = 500L
+        // order/list：官方客户端每页 40 条、displayTag=003（饮水）筛选
+        private const val OFFICIAL_PAGE_SIZE = 40
+        private const val OFFICIAL_DISPLAY_TAG = "003"
+
+        // 服务端 total 字段不可信，只能靠短页判定扫完；本机 200+ 条 5 页未到底过，放宽到 15 页（600 条）兜底
+        private const val OFFICIAL_MAX_PAGES = 15
+        // 账单未出可能是服务端延迟；2 小时内不凭「列表没有」判弃单
+        private const val ABANDON_COOLDOWN_MS = 2 * 60 * 60 * 1000L
         const val PROMOTIONS_WITH_POINTS =
             """[{"assetId":"0","oldPromotionId":"","orgId":"0","promotionId":"0","promotionType":"-6"},{"assetId":"0","oldPromotionId":"","orgId":"0","promotionId":"0","promotionType":"-7"},{"assetId":"0","oldPromotionId":"0","orgId":"0","promotionId":"0","promotionType":"8"}]"""
 

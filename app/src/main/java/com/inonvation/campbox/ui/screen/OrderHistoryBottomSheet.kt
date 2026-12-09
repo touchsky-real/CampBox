@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -72,6 +73,7 @@ fun OrderHistoryBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .fillMaxHeight(0.92f)
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp)
         ) {
@@ -113,7 +115,8 @@ fun OrderHistoryBottomSheet(
             } else {
                 val groupedOrders = remember(orders) { groupOrdersByDate(orders) }
 
-                LazyColumn(modifier = Modifier.heightIn(max = 520.dp)) {
+                // 不限高：弹层本身以屏幕为上限，列表占满剩余空间；全面屏也能看到更多订单
+                LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
                     groupedOrders.forEach { (dateHeader, items) ->
                         item(key = "header_$dateHeader") {
                             OrderDateSectionHeader(dateHeader, items.size)
@@ -181,11 +184,13 @@ private fun OrderCard(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 未确认的订单不能显示已完成图标；颜色之外用图标形状区分状态
+            // 未确认/已弃单的订单不能显示已完成图标；颜色之外用图标形状区分状态
             Icon(
-                if (item.usageConfirmed && item.originPrice != "-") Icons.Outlined.CheckCircleOutline else Icons.Outlined.Info,
-                contentDescription = if (item.usageConfirmed && item.originPrice != "-") "已完成" else "待确认",
-                tint = if (item.usageConfirmed && item.originPrice != "-") LogColors.success else MaterialTheme.colorScheme.primary,
+                if (item.usageConfirmed && item.originPrice != "-" && !item.abandoned) Icons.Outlined.CheckCircleOutline
+                else Icons.Outlined.Info,
+                contentDescription = if (item.usageConfirmed && item.originPrice != "-" && !item.abandoned) "已完成" else "待确认",
+                tint = if (item.usageConfirmed && item.originPrice != "-" && !item.abandoned) LogColors.success
+                else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(16.dp)
             )
             Spacer(Modifier.width(Spacings.sm))
@@ -197,9 +202,13 @@ private fun OrderCard(
                 modifier = Modifier.weight(1f)
             )
             // Price：右对齐 + 等宽加粗，金额一眼可读；待确认时退为次要样式
-            if (!item.usageConfirmed || item.originPrice == "-") {
+            if (!item.usageConfirmed || item.originPrice == "-" || item.abandoned) {
                 Text(
-                    text = if (!item.usageConfirmed) "状态待确认" else "账单待确认",
+                    text = when {
+                        item.abandoned -> "无账单"
+                        !item.usageConfirmed -> "状态待确认"
+                        else -> "账单待确认"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

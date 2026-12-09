@@ -11,10 +11,13 @@ data class WaterHistoryTotals(
     val spendingText: String get() = spending.setScale(2, RoundingMode.HALF_UP).toPlainString()
 
     fun replace(previous: OrderHistoryItem?, next: OrderHistoryItem): WaterHistoryTotals = copy(
-        confirmedCount = confirmedCount - (if (previous?.usageConfirmed == true) 1 else 0) +
-            (if (next.usageConfirmed) 1 else 0),
+        confirmedCount = confirmedCount - (if (previous.countsAsConfirmed()) 1 else 0) +
+            (if (next.countsAsConfirmed()) 1 else 0),
         spending = spending.subtract(previous.expense()).add(next.expense()),
     )
+
+    private fun OrderHistoryItem?.countsAsConfirmed(): Boolean =
+        this != null && usageConfirmed && !abandoned
 
     companion object {
         fun from(history: List<OrderHistoryItem>): WaterHistoryTotals =
@@ -23,7 +26,7 @@ data class WaterHistoryTotals(
 }
 
 private fun OrderHistoryItem?.expense(): BigDecimal {
-    if (this == null || !usageConfirmed) return BigDecimal.ZERO
+    if (this == null || !usageConfirmed || abandoned) return BigDecimal.ZERO
     // 小票是支付方式，花掉余额同样属于实际花费，不能当优惠再减掉。
     return calculateWaterSpending(toUnlockResult()).toBigDecimalOrNull() ?: BigDecimal.ZERO
 }
