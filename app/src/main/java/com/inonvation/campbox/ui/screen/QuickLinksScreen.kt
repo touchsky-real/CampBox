@@ -97,7 +97,8 @@ fun QuickLinksSettingsScreen(state: AppUiState, vm: AppViewModel) {
                     hasContent -> link.name.ifBlank { "未命名链接" }
                     else -> "快捷方式 ${index + 1}"
                 }
-                val expanded = remember { mutableStateOf(false) }
+                // key 绑定槽位内容而非下标：删除后前移补位时展开态不会错落到相邻条目
+                val expanded = remember(link.url, link.name) { mutableStateOf(false) }
                 StandardCard(
                     onClick = { expanded.value = !expanded.value }
                 ) {

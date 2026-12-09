@@ -73,6 +73,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -96,6 +97,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.inonvation.campbox.data.DeviceItem
+import com.inonvation.campbox.data.calculateWaterSpending
 import com.inonvation.campbox.ui.AppUiState
 import com.inonvation.campbox.ui.AppViewModel
 import com.inonvation.campbox.ui.UnlockFlowState
@@ -120,15 +122,16 @@ import com.inonvation.campbox.ui.theme.Spacings
 fun SimpleScreen(state: AppUiState, vm: AppViewModel, onPickIcon: ((Int) -> Unit)? = null) {
     val ctx = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    var selectedDevice: DeviceItem? by remember { mutableStateOf(state.devices.firstOrNull()) }
-    var showDeviceSheet by remember { mutableStateOf(false) }
-    var showWaterDetail by remember { mutableStateOf(false) }
-    var showWaterHelp by remember { mutableStateOf(false) }
+    // 弹层状态用 rememberSaveable：旋转/分屏重建后上下文不丢（设备选择按 goodsId 恢复）
+    var selectedDeviceGoodsId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showDeviceSheet by rememberSaveable { mutableStateOf(false) }
+    var showWaterDetail by rememberSaveable { mutableStateOf(false) }
+    var showWaterHelp by rememberSaveable { mutableStateOf(false) }
+    val selectedDevice = state.devices.firstOrNull { it.goodsId == selectedDeviceGoodsId }
 
-    LaunchedEffect(state.devices) {
-        val current = selectedDevice
-        if (current == null || state.devices.none { it.id == current.id }) {
-            selectedDevice = state.devices.firstOrNull()
+    LaunchedEffect(state.devices, selectedDeviceGoodsId) {
+        if (selectedDevice == null) {
+            selectedDeviceGoodsId = state.devices.firstOrNull()?.goodsId
         }
     }
 
@@ -233,7 +236,7 @@ fun SimpleScreen(state: AppUiState, vm: AppViewModel, onPickIcon: ((Int) -> Unit
                             state = state,
                             vm = vm,
                             selectedDevice = selectedDevice,
-                            onSelectDevice = { selectedDevice = it },
+                            onSelectDevice = { selectedDeviceGoodsId = it.goodsId },
                             onShowDetail = { showWaterDetail = true; vm.refreshWaterOrders() },
                             onPickDevice = { showDeviceSheet = true },
                             onShowHelp = { showWaterHelp = true },
@@ -294,7 +297,7 @@ fun SimpleScreen(state: AppUiState, vm: AppViewModel, onPickIcon: ((Int) -> Unit
             text = { Text("${device.goodsName}\n\n选择后，点首页「开水」即可使用。") },
             confirmButton = {
                 TextButton(onClick = {
-                    selectedDevice = device
+                    selectedDeviceGoodsId = device.goodsId
                     vm.selectScannedWaterDevice()
                     vm.dismissUnlockFlow()
                 }) { Text("选择这台设备") }
@@ -311,7 +314,7 @@ fun SimpleScreen(state: AppUiState, vm: AppViewModel, onPickIcon: ((Int) -> Unit
             state = state,
             selectedDevice = selectedDevice,
             onSelectDevice = {
-                selectedDevice = it
+                selectedDeviceGoodsId = it.goodsId
                 showDeviceSheet = false
             },
             onDismiss = { showDeviceSheet = false },
@@ -346,7 +349,7 @@ fun SimpleScreen(state: AppUiState, vm: AppViewModel, onPickIcon: ((Int) -> Unit
                             color = MaterialTheme.colorScheme.primary,
                         )
                         Text(
-                            if (successResult.originPrice == "-") "待确认" else com.inonvation.campbox.data.calculateWaterSpending(successResult),
+                            if (successResult.originPrice == "-") "待确认" else calculateWaterSpending(successResult),
                             style = if (successResult.originPrice == "-") MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace.takeUnless { successResult.originPrice == "-" },
@@ -448,8 +451,8 @@ private fun AccountStripRow(state: AppUiState, vm: AppViewModel, haptic: HapticF
                 },
                 enabled = !state.signInDoneToday && !state.signingIn,
                 shape = RoundedCornerShape(8.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                modifier = Modifier.height(30.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                modifier = Modifier.height(40.dp),
                 colors = if (state.signInDoneToday) {
                     ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -581,31 +584,36 @@ private fun WaterCard(
                                     colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary),
                                 )
                             }
-                            WaterPhase.Busy -> Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                // 等宽数字：秒数跳动时宽度稳定不抖动
-                                Text(
-                                    formatClock(state.unlockElapsedSeconds),
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                                    Spacer(Modifier.width(8.dp))
+                            WaterPhase.Busy -> {
+                                // 退出动画期间 state.unlockElapsedSeconds 已复位，冻结最后读数防止时钟回闪 00:00
+                                val clockSeconds = remember { mutableIntStateOf(state.unlockElapsedSeconds) }
+                                if (contentFlow === flow) clockSeconds.intValue = state.unlockElapsedSeconds
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    // 等宽数字：秒数跳动时宽度稳定不抖动
                                     Text(
-                                        when (val f = contentFlow) {
-                                            is UnlockFlowState.PreChecking -> f.step
-                                            is UnlockFlowState.Working -> f.step
-                                            else -> "正在处理…"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        formatClock(clockSeconds.intValue),
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = MaterialTheme.colorScheme.primary,
                                     )
+                                    Spacer(Modifier.height(4.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            when (val f = contentFlow) {
+                                                is UnlockFlowState.PreChecking -> f.step
+                                                is UnlockFlowState.Working -> f.step
+                                                else -> "正在处理…"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
                             WaterPhase.Success -> {
@@ -617,7 +625,7 @@ private fun WaterCard(
                                 ) {
                                     // 价格是用户最关心的信息：放大一号并用等宽数字防抖
                                     Text(
-                                        if (r.originPrice == "-") "账单待确认" else "¥${com.inonvation.campbox.data.calculateWaterSpending(r)}",
+                                        if (r.originPrice == "-") "账单待确认" else "¥${calculateWaterSpending(r)}",
                                         style = MaterialTheme.typography.headlineMedium,
                                         fontWeight = FontWeight.Bold,
                                         fontFamily = FontFamily.Monospace.takeUnless { r.originPrice == "-" },
@@ -844,7 +852,7 @@ private fun WaterDeviceSheet(
                             if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             pinDeviceShortcut(context, device)
                         },
-                        modifier = Modifier.size(32.dp),
+                        modifier = Modifier.size(44.dp),
                     ) {
                         Icon(
                             Icons.Outlined.Add,
