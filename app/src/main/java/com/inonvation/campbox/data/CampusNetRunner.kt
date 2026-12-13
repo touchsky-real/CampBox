@@ -94,7 +94,7 @@ class CampusNetRunner(private val context: Context) {
                     log("校园 Wi-Fi 外网已连通，无需重复认证")
                     return CampusNetResult.Success
                 }
-                val portal = discoverPortal(client)
+                val portal = discoverPortal(client) ?: discoverOfficialPortal(client, wifi.ip)
                 discoveredAcIp = portal?.acIp
                 // DHCP 更新后不能继续提交旧 IP。
                 if (wifiSnapshot() != wifi) {
@@ -230,7 +230,8 @@ class CampusNetRunner(private val context: Context) {
     private fun wifiClient(network: Network): OkHttpClient = OkHttpClient.Builder()
         .socketFactory(network.socketFactory)
         .dns(object : Dns {
-            override fun lookup(hostname: String): List<InetAddress> = network.getAllByName(hostname).toList()
+            override fun lookup(hostname: String): List<InetAddress> =
+                campusWifiAddresses(hostname) { network.getAllByName(it).toList() }
         })
         .proxy(Proxy.NO_PROXY)
         .followRedirects(false)
@@ -278,6 +279,22 @@ class CampusNetRunner(private val context: Context) {
                 if (found != null) return@discovery found
             }
             null
+        }
+
+    /** 外网域名 DNS 全失败时仍可直达官方入口；预算独立于上面的 5 秒发现阶段。 */
+    private suspend fun discoverOfficialPortal(client: OkHttpClient, wifiIp: String): DiscoveredPortal? =
+        withTimeoutOrNull(3_000) {
+            try {
+                val url = "http://$CAMPUS_PORTAL_HOST/".toHttpUrl()
+                val reply = request(client, Request.Builder().url(url).header("User-Agent", UA).build())
+                when {
+                    reply.code in 300..399 -> reply.location?.let { location ->
+                        url.resolve(location)?.let { parseCampusPortal(it.toString()) }
+                    }
+                    reply.code == 200 -> campusPortalFromOfficialPage(reply.body, wifiIp)
+                    else -> null
+                }
+            } catch (_: IOException) { null }
         }
 
     private data class HttpReply(val code: Int, val body: String, val location: String?)
