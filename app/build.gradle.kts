@@ -42,8 +42,8 @@ android {
         applicationId = "com.inonvation.campbox"
         minSdk = 26
         targetSdk = 35
-        versionCode = project.findProperty("buildVersionCode")?.toString()?.toIntOrNull() ?: 30109
-        versionName = project.findProperty("buildVersionName")?.toString() ?: "3.1.9"
+        versionCode = project.findProperty("buildVersionCode")?.toString()?.toIntOrNull() ?: 30110
+        versionName = project.findProperty("buildVersionName")?.toString() ?: "3.1.10"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
