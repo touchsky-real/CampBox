@@ -109,7 +109,7 @@ class SignInRunner(
         }
     }
 
-    private fun headers(
+    internal fun headers(
         url: String,
         token: String,
         userAgent: String,
@@ -120,6 +120,7 @@ class SignInRunner(
         val sign = sign(timestamp, url, token)
         val headers = okhttp3.Headers.Builder()
             .add("Authorization", token)
+            .add("token", token)
             .add("Version", VERSION)
             .add("channel", channel)
             .add("phoneBrand", "Redmi")
@@ -135,8 +136,8 @@ class SignInRunner(
     }
 
     private fun sign(timestamp: String, url: String, token: String): String {
-        // 签名拼的是接口路径（BASE_URL 之后的部分），与主客户端 HeaderInterceptor 的算法一致
-        val path = url.removePrefix(ApiConfig.BASE_URL)
+        // encodedPath 保留开头的 /，与主客户端和官方签名格式一致。
+        val path = requireNotNull(url.toHttpUrlOrNull()) { "签到接口地址无效" }.encodedPath
         return sha256(
             "appSecret=$ANDROID_SECRET&channel=android_app&timestamp=$timestamp&token=$token&version=$VERSION&$path",
         )

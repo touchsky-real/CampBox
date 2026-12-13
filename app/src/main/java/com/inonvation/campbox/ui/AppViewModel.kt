@@ -354,9 +354,13 @@ class AppViewModel(
         runCatching {
             signInRunner.signIn(ApiConfig.USER_AGENT)
         }.onSuccess { result ->
-            _state.update { it.copy(signInDoneToday = true, signingIn = false) }
-            showToast(result.message)
-            refreshBalance()
+            _state.update { it.copy(signInDoneToday = result.success, signingIn = false) }
+            if (result.success) {
+                showToast(result.message)
+                refreshBalance()
+            } else {
+                showError("胖乖生活签到失败：${result.message}")
+            }
         }.onFailure { e ->
             _state.update { it.copy(signingIn = false) }
             if (e is CancellationException) throw e
