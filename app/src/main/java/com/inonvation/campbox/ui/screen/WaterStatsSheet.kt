@@ -48,7 +48,7 @@ import com.inonvation.campbox.data.WaterTimeBucket
 import com.inonvation.campbox.data.WaterUsageStats
 import com.inonvation.campbox.data.calculateWaterSpending
 import com.inonvation.campbox.data.moneyText
-import com.inonvation.campbox.ui.theme.LogColors
+import com.inonvation.campbox.ui.theme.extraColors
 import com.inonvation.campbox.ui.theme.Spacings
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -250,7 +250,7 @@ private fun RecentOrderRow(item: OrderHistoryItem) {
         Icon(
             if (confirmed) Icons.Outlined.CheckCircleOutline else Icons.Outlined.Info,
             contentDescription = if (confirmed) "已完成" else "待确认",
-            tint = if (confirmed) LogColors.success else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (confirmed) MaterialTheme.extraColors.success else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(14.dp),
         )
         Spacer(Modifier.width(Spacings.sm))

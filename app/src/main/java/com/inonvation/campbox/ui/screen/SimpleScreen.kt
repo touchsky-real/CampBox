@@ -108,7 +108,7 @@ import com.inonvation.campbox.ui.qzxy.screen.QzxyDeviceDialogs
 import com.inonvation.campbox.ui.qzxy.screen.QzxyAccountSheet
 import com.inonvation.campbox.ui.qzxy.screen.QzxyLoginSheet
 import com.inonvation.campbox.ui.qzxy.screen.QzxyLogoutConfirmDialog
-import com.inonvation.campbox.ui.theme.AppColors
+import com.inonvation.campbox.ui.theme.extraColors
 import com.inonvation.campbox.ui.theme.CardShapes
 import com.inonvation.campbox.ui.theme.Spacings
 
@@ -854,7 +854,7 @@ private fun WaterDeviceSheet(
                         Icon(
                             Icons.Filled.CheckCircle,
                             contentDescription = "已选择",
-                            tint = AppColors.runningIndicator,
+                            tint = MaterialTheme.extraColors.success,
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.width(Spacings.xs))
@@ -975,7 +975,7 @@ private fun CampusNetCard(state: AppUiState, vm: AppViewModel, haptic: HapticFee
                 } else if (state.campusLastSuccess == true) {
                     Icon(
                         Icons.Filled.CheckCircle, contentDescription = null,
-                        tint = AppColors.runningIndicator, modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.extraColors.success, modifier = Modifier.size(18.dp),
                     )
                 }
                 IconButton(onClick = { showConnectionInfo = true }) {
@@ -1121,7 +1121,7 @@ private fun CampusNetCard(state: AppUiState, vm: AppViewModel, haptic: HapticFee
                             line,
                             style = MaterialTheme.typography.labelSmall,
                             color = if (line.contains("成功") || line.contains("已连通") || line.contains("已在线") || line.contains("无需认证"))
-                                AppColors.runningIndicator else MaterialTheme.colorScheme.onSurfaceVariant,
+                                MaterialTheme.extraColors.success else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
                         )
                         Spacer(Modifier.height(2.dp))

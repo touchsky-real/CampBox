@@ -1,246 +1,179 @@
 package com.inonvation.campbox.ui.theme
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
 
-// ── 绿色（默认） ──
-private val GreenLight = lightColorScheme(
-    primary = Color(0xFF222222),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFE8F0EB),
-    onPrimaryContainer = Color(0xFF2D4A3A),
-    secondary = Color(0xFF4E6E5D),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD6E8DA),
-    onSecondaryContainer = Color(0xFF2D4A3A),
-    background = Color(0xFFFAFAF8),
-    surface = Color.White,
-    surfaceVariant = Color(0xFFF0F0EC),
-    onSurface = Color(0xFF202020),
-    onSurfaceVariant = Color(0xFF6F6F68),
-    outline = Color(0xFFE0E0DA),
+/**
+ * 跟随应用实际明暗主题切换的语义扩展色，避免页面直接调用 isSystemInDarkTheme()
+ * 或借用日志面板固定颜色导致深浅模式错位。
+ */
+@Immutable
+data class CampBoxExtraColors(
+    val success: Color,
+    val successContainer: Color,
+    val onSuccessContainer: Color,
+    val warningContainer: Color,
+    val onWarningContainer: Color,
+    val stop: Color,
+    val onStop: Color,
 )
 
-private val GreenDark = darkColorScheme(
-    primary = Color(0xFFD6D6D6),
-    onPrimary = Color(0xFF1A1A1A),
-    primaryContainer = Color(0xFF2D4A3A),
-    onPrimaryContainer = Color(0xFFB8D8C2),
-    secondary = Color(0xFF80B09A),
-    onSecondary = Color(0xFF1A1A1A),
-    secondaryContainer = Color(0xFF2D4A3A),
-    onSecondaryContainer = Color(0xFFB8D8C2),
-    background = Color(0xFF121212),
-    surface = Color(0xFF1E1E1E),
-    surfaceVariant = Color(0xFF252525),
-    onSurface = Color(0xFFE3E3E3),
-    onSurfaceVariant = Color(0xFFA09F99),
-    outline = Color(0xFF3C3C3C),
+private val LightExtraColors = CampBoxExtraColors(
+    success = Color(0xFF2E7D32),
+    successContainer = Color(0xFFE8F5E9),
+    onSuccessContainer = Color(0xFF1B5E20),
+    warningContainer = Color(0xFFFFF3E0),
+    onWarningContainer = Color(0xFFE65100),
+    stop = Color(0xFFD32F2F),
+    onStop = Color.White,
 )
 
-// ── 粉色 ──
-private val PinkLight = lightColorScheme(
-    primary = Color(0xFF5C3A3A),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFF5EAEC),
-    onPrimaryContainer = Color(0xFF4A2E2E),
-    secondary = Color(0xFFB5838D),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFF0E2E6),
-    onSecondaryContainer = Color(0xFF4A2E2E),
-    background = Color(0xFFFCF8F8),
-    surface = Color.White,
-    surfaceVariant = Color(0xFFF5EEF0),
-    onSurface = Color(0xFF202020),
-    onSurfaceVariant = Color(0xFF706068),
-    outline = Color(0xFFE2DADE),
+private val DarkExtraColors = CampBoxExtraColors(
+    success = Color(0xFF81C784),
+    successContainer = Color(0xFF1B3A1B),
+    onSuccessContainer = Color(0xFFA5D6A7),
+    warningContainer = Color(0xFF3A2A1B),
+    onWarningContainer = Color(0xFFFFCC80),
+    stop = Color(0xFFE57373),
+    onStop = Color(0xFF1A1A1A),
 )
 
-private val PinkDark = darkColorScheme(
-    primary = Color(0xFFE8D0D0),
-    onPrimary = Color(0xFF1A1A1A),
-    primaryContainer = Color(0xFF6E4A52),
-    onPrimaryContainer = Color(0xFFD4B0B8),
-    secondary = Color(0xFFD4A8B0),
-    onSecondary = Color(0xFF1A1A1A),
-    secondaryContainer = Color(0xFF6E4A52),
-    onSecondaryContainer = Color(0xFFD4B0B8),
-    background = Color(0xFF1E1818),
-    surface = Color(0xFF261E1E),
-    surfaceVariant = Color(0xFF2E2424),
-    onSurface = Color(0xFFE3D8D8),
-    onSurfaceVariant = Color(0xFFA09094),
-    outline = Color(0xFF3E3030),
-)
+val LocalExtraColors = staticCompositionLocalOf { LightExtraColors }
 
-// ── 黄色 ──
-private val YellowLight = lightColorScheme(
-    primary = Color(0xFF4A3F28),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFF5F0E4),
-    onPrimaryContainer = Color(0xFF3A3220),
-    secondary = Color(0xFFC4A36E),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFF0E8D6),
-    onSecondaryContainer = Color(0xFF3A3220),
-    background = Color(0xFFFCFAF5),
-    surface = Color.White,
-    surfaceVariant = Color(0xFFF5F0E6),
-    onSurface = Color(0xFF202020),
-    onSurfaceVariant = Color(0xFF706858),
-    outline = Color(0xFFE2DCD0),
-)
+val MaterialTheme.extraColors: CampBoxExtraColors
+    @Composable
+    @ReadOnlyComposable
+    get() = LocalExtraColors.current
 
-private val YellowDark = darkColorScheme(
-    primary = Color(0xFFE8DCC8),
-    onPrimary = Color(0xFF1A1A1A),
-    primaryContainer = Color(0xFF6E5D3E),
-    onPrimaryContainer = Color(0xFFD4C8B0),
-    secondary = Color(0xFFD4B88C),
-    onSecondary = Color(0xFF1A1A1A),
-    secondaryContainer = Color(0xFF6E5D3E),
-    onSecondaryContainer = Color(0xFFD4C8B0),
-    background = Color(0xFF1E1C16),
-    surface = Color(0xFF26241E),
-    surfaceVariant = Color(0xFF2E2C22),
-    onSurface = Color(0xFFE3DEC8),
-    onSurfaceVariant = Color(0xFFA09886),
-    outline = Color(0xFF3E3A2E),
-)
+/**
+ * 统一色板生成器：所有主题共享同一套极简白卡 + 细边框 + 柔和主题强调的明暗规则，
+ * 并自动校验主色与容器文字的 WCAG 对比度，保证任意种子色在深浅模式下观感一致。
+ */
+fun generateColorScheme(seed: Color, darkTheme: Boolean): ColorScheme {
+    val (hue, rawSat, _) = rgbToHsl(seed)
+    val accentSat = rawSat.coerceIn(0.24f, 0.56f)
 
-// ── 蓝色 ──
-private val BlueLight = lightColorScheme(
-    primary = Color(0xFF2A3A42),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFE6EEF2),
-    onPrimaryContainer = Color(0xFF222E34),
-    secondary = Color(0xFF6E8B98),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFDCE6EC),
-    onSecondaryContainer = Color(0xFF222E34),
-    background = Color(0xFFF5F8FA),
-    surface = Color.White,
-    surfaceVariant = Color(0xFFECF0F4),
-    onSurface = Color(0xFF202020),
-    onSurfaceVariant = Color(0xFF60707A),
-    outline = Color(0xFFD8E0E6),
-)
+    return if (!darkTheme) {
+        val onPrimary = Color.White
+        val primary = ensureContrast(hue, accentSat, initialL = 0.38f, against = onPrimary, minRatio = 4.6f, darker = true)
+        val primaryContainer = hslToColor(hue, (accentSat * 0.72f).coerceIn(0.18f, 0.44f), 0.92f)
+        val onPrimaryContainer = ensureContrast(hue, accentSat, initialL = 0.24f, against = primaryContainer, minRatio = 7.0f, darker = true)
+        val secondary = ensureContrast(hue, (accentSat * 0.72f).coerceIn(0.16f, 0.40f), initialL = 0.42f, against = Color.White, minRatio = 4.5f, darker = true)
+        val secondaryContainer = hslToColor(hue, (accentSat * 0.52f).coerceIn(0.14f, 0.34f), 0.89f)
 
-private val BlueDark = darkColorScheme(
-    primary = Color(0xFFC8D8E0),
-    onPrimary = Color(0xFF1A1A1A),
-    primaryContainer = Color(0xFF3A505A),
-    onPrimaryContainer = Color(0xFFB0C8D4),
-    secondary = Color(0xFF88A8B8),
-    onSecondary = Color(0xFF1A1A1A),
-    secondaryContainer = Color(0xFF3A505A),
-    onSecondaryContainer = Color(0xFFB0C8D4),
-    background = Color(0xFF141A1E),
-    surface = Color(0xFF1A2226),
-    surfaceVariant = Color(0xFF222A30),
-    onSurface = Color(0xFFD8DEE0),
-    onSurfaceVariant = Color(0xFF8898A0),
-    outline = Color(0xFF323E44),
-)
+        lightColorScheme(
+            primary = primary,
+            onPrimary = onPrimary,
+            primaryContainer = primaryContainer,
+            onPrimaryContainer = onPrimaryContainer,
+            secondary = secondary,
+            onSecondary = Color.White,
+            secondaryContainer = secondaryContainer,
+            onSecondaryContainer = onPrimaryContainer,
+            tertiary = secondary,
+            onTertiary = Color.White,
+            tertiaryContainer = secondaryContainer,
+            onTertiaryContainer = onPrimaryContainer,
+            background = hslToColor(hue, 0.14f, 0.982f),
+            onBackground = Color(0xFF1F1F1D),
+            surface = Color.White,
+            onSurface = Color(0xFF1F1F1D),
+            surfaceVariant = hslToColor(hue, 0.10f, 0.945f),
+            onSurfaceVariant = hslToColor(hue, 0.08f, 0.42f),
+            outline = hslToColor(hue, 0.12f, 0.85f),
+            outlineVariant = hslToColor(hue, 0.10f, 0.90f),
+            surfaceTint = primary,
+        )
+    } else {
+        val onPrimary = hslToColor(hue, 0.24f, 0.11f)
+        val primary = ensureContrast(hue, (accentSat * 0.90f).coerceIn(0.28f, 0.62f), initialL = 0.76f, against = onPrimary, minRatio = 7.0f, darker = false)
+        val primaryContainer = hslToColor(hue, (accentSat * 0.65f).coerceIn(0.20f, 0.46f), 0.25f)
+        val onPrimaryContainer = ensureContrast(hue, (accentSat * 0.65f).coerceIn(0.18f, 0.48f), initialL = 0.88f, against = primaryContainer, minRatio = 7.0f, darker = false)
+        val secondary = ensureContrast(hue, (accentSat * 0.65f).coerceIn(0.18f, 0.44f), initialL = 0.70f, against = onPrimary, minRatio = 6.0f, darker = false)
+        val secondaryContainer = hslToColor(hue, (accentSat * 0.48f).coerceIn(0.16f, 0.36f), 0.22f)
 
-// ── 棕色 ──
-private val BrownLight = lightColorScheme(
-    primary = Color(0xFF3D352E),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFF0ECE6),
-    onPrimaryContainer = Color(0xFF322A24),
-    secondary = Color(0xFF8B7D6B),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE8E0D6),
-    onSecondaryContainer = Color(0xFF322A24),
-    background = Color(0xFFF8F6F2),
-    surface = Color.White,
-    surfaceVariant = Color(0xFFF0ECE4),
-    onSurface = Color(0xFF202020),
-    onSurfaceVariant = Color(0xFF706A5E),
-    outline = Color(0xFFE0DAD0),
-)
-
-private val BrownDark = darkColorScheme(
-    primary = Color(0xFFD8D0C8),
-    onPrimary = Color(0xFF1A1A1A),
-    primaryContainer = Color(0xFF4A3D30),
-    onPrimaryContainer = Color(0xFFC8BEB0),
-    secondary = Color(0xFFA89A88),
-    onSecondary = Color(0xFF1A1A1A),
-    secondaryContainer = Color(0xFF4A3D30),
-    onSecondaryContainer = Color(0xFFC8BEB0),
-    background = Color(0xFF1A1814),
-    surface = Color(0xFF22201C),
-    surfaceVariant = Color(0xFF2A2822),
-    onSurface = Color(0xFFE0D8CC),
-    onSurfaceVariant = Color(0xFF9A947E),
-    outline = Color(0xFF3C3830),
-)
-
-// 新配色保留中性卡片与背景，仅强调按钮、选中项及对应容器。
-private fun accentScheme(primary: Color, container: Color, dark: Boolean) =
-    (if (dark) GreenDark else GreenLight).let { base ->
-        base.copy(
-            primary = primary, primaryContainer = container, onPrimaryContainer = base.onSurface,
-            secondary = primary, secondaryContainer = container, onSecondaryContainer = base.onSurface,
-            tertiary = primary, onTertiary = base.onPrimary,
-            tertiaryContainer = container, onTertiaryContainer = base.onSurface,
+        darkColorScheme(
+            primary = primary,
+            onPrimary = onPrimary,
+            primaryContainer = primaryContainer,
+            onPrimaryContainer = onPrimaryContainer,
+            secondary = secondary,
+            onSecondary = onPrimary,
+            secondaryContainer = secondaryContainer,
+            onSecondaryContainer = onPrimaryContainer,
+            tertiary = secondary,
+            onTertiary = onPrimary,
+            tertiaryContainer = secondaryContainer,
+            onTertiaryContainer = onPrimaryContainer,
+            background = hslToColor(hue, 0.12f, 0.085f),
+            onBackground = Color(0xFFE6E6E3),
+            surface = hslToColor(hue, 0.11f, 0.125f),
+            onSurface = Color(0xFFE6E6E3),
+            surfaceVariant = hslToColor(hue, 0.10f, 0.165f),
+            onSurfaceVariant = hslToColor(hue, 0.08f, 0.65f),
+            outline = hslToColor(hue, 0.10f, 0.26f),
+            outlineVariant = hslToColor(hue, 0.08f, 0.21f),
             surfaceTint = primary,
         )
     }
+}
 
-private val PurpleLight = accentScheme(Color(0xFF6750A4), Color(0xFFEADDFF), false)
-private val PurpleDark = accentScheme(Color(0xFFD0BCFF), Color(0xFF4F378B), true)
-private val OrangeLight = accentScheme(Color(0xFF8B5000), Color(0xFFFFDDB4), false)
-private val OrangeDark = accentScheme(Color(0xFFFFB870), Color(0xFF693C00), true)
-private val TealLight = accentScheme(Color(0xFF006874), Color(0xFF97F0FF), false)
-private val TealDark = accentScheme(Color(0xFF4FD8EB), Color(0xFF004F58), true)
-private val RedLight = accentScheme(Color(0xFF9C4146), Color(0xFFFFDADB), false)
-private val RedDark = accentScheme(Color(0xFFFFB3B6), Color(0xFF7D292F), true)
+fun colorSchemeForTheme(colorTheme: ColorTheme, darkTheme: Boolean): ColorScheme =
+    generateColorScheme(colorTheme.seed, darkTheme)
 
 @Composable
-fun colorSchemeForTheme(colorTheme: ColorTheme, darkTheme: Boolean) = when (colorTheme) {
-    ColorTheme.GREEN -> if (darkTheme) GreenDark else GreenLight
-    ColorTheme.PINK -> if (darkTheme) PinkDark else PinkLight
-    ColorTheme.YELLOW -> if (darkTheme) YellowDark else YellowLight
-    ColorTheme.BLUE -> if (darkTheme) BlueDark else BlueLight
-    ColorTheme.BROWN -> if (darkTheme) BrownDark else BrownLight
-    ColorTheme.PURPLE -> if (darkTheme) PurpleDark else PurpleLight
-    ColorTheme.ORANGE -> if (darkTheme) OrangeDark else OrangeLight
-    ColorTheme.TEAL -> if (darkTheme) TealDark else TealLight
-    ColorTheme.RED -> if (darkTheme) RedDark else RedLight
+private fun animatedColorScheme(target: ColorScheme): ColorScheme {
+    val spec = tween<Color>(durationMillis = 220)
+    val primary by animateColorAsState(target.primary, spec, label = "primary")
+    val onPrimary by animateColorAsState(target.onPrimary, spec, label = "onPrimary")
+    val primaryContainer by animateColorAsState(target.primaryContainer, spec, label = "primaryContainer")
+    val onPrimaryContainer by animateColorAsState(target.onPrimaryContainer, spec, label = "onPrimaryContainer")
+    val secondary by animateColorAsState(target.secondary, spec, label = "secondary")
+    val secondaryContainer by animateColorAsState(target.secondaryContainer, spec, label = "secondaryContainer")
+    val background by animateColorAsState(target.background, spec, label = "background")
+    val surface by animateColorAsState(target.surface, spec, label = "surface")
+    val surfaceVariant by animateColorAsState(target.surfaceVariant, spec, label = "surfaceVariant")
+    val onSurface by animateColorAsState(target.onSurface, spec, label = "onSurface")
+    val onSurfaceVariant by animateColorAsState(target.onSurfaceVariant, spec, label = "onSurfaceVariant")
+    val outline by animateColorAsState(target.outline, spec, label = "outline")
+    val outlineVariant by animateColorAsState(target.outlineVariant, spec, label = "outlineVariant")
+    return target.copy(
+        primary = primary,
+        onPrimary = onPrimary,
+        primaryContainer = primaryContainer,
+        onPrimaryContainer = onPrimaryContainer,
+        secondary = secondary,
+        secondaryContainer = secondaryContainer,
+        tertiary = secondary,
+        tertiaryContainer = secondaryContainer,
+        background = background,
+        onBackground = onSurface,
+        surface = surface,
+        onSurface = onSurface,
+        surfaceVariant = surfaceVariant,
+        onSurfaceVariant = onSurfaceVariant,
+        outline = outline,
+        outlineVariant = outlineVariant,
+        surfaceTint = primary,
+    )
 }
-
-/** 设置页配色选择器的色块颜色：手作主题取浅色方案的 secondary 强调色，强调主题取其主色 */
-fun ColorTheme.swatchColor(): Color = when (this) {
-    ColorTheme.GREEN -> Color(0xFF4E6E5D)
-    ColorTheme.PINK -> Color(0xFFB5838D)
-    ColorTheme.YELLOW -> Color(0xFFC4A36E)
-    ColorTheme.BLUE -> Color(0xFF6E8B98)
-    ColorTheme.BROWN -> Color(0xFF8B7D6B)
-    ColorTheme.PURPLE -> Color(0xFF6750A4)
-    ColorTheme.ORANGE -> Color(0xFF8B5000)
-    ColorTheme.TEAL -> Color(0xFF006874)
-    ColorTheme.RED -> Color(0xFF9C4146)
-}
-
-val ColorTheme.label: String
-    get() = when (this) {
-        ColorTheme.GREEN -> "绿色"
-        ColorTheme.PINK -> "粉色"
-        ColorTheme.YELLOW -> "黄色"
-        ColorTheme.BLUE -> "蓝色"
-        ColorTheme.BROWN -> "棕色"
-        ColorTheme.PURPLE -> "紫色"
-        ColorTheme.ORANGE -> "橙色"
-        ColorTheme.TEAL -> "青色"
-        ColorTheme.RED -> "红色"
-    }
 
 @Composable
 fun DeviceControlTheme(
@@ -248,9 +181,88 @@ fun DeviceControlTheme(
     colorTheme: ColorTheme = ColorTheme.GREEN,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = colorSchemeForTheme(colorTheme, darkTheme)
-    MaterialTheme(
-        colorScheme = colorScheme,
-        content = content,
+    val targetScheme = remember(colorTheme, darkTheme) { colorSchemeForTheme(colorTheme, darkTheme) }
+    val colorScheme = animatedColorScheme(targetScheme)
+    val extraColors = if (darkTheme) DarkExtraColors else LightExtraColors
+    CompositionLocalProvider(LocalExtraColors provides extraColors) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            content = content,
+        )
+    }
+}
+
+// ── 纯 Kotlin HSL 与 WCAG 对比度工具（无 Android 框架依赖，便于 JVM 单测校验） ──
+
+internal fun rgbToHsl(color: Color): FloatArray {
+    val r = color.red
+    val g = color.green
+    val b = color.blue
+    val maxC = max(r, max(g, b))
+    val minC = min(r, min(g, b))
+    val delta = maxC - minC
+    val l = (maxC + minC) / 2f
+    val s = if (delta == 0f) 0f else delta / (1f - abs(2f * l - 1f))
+    val h = when {
+        delta == 0f -> 0f
+        maxC == r -> 60f * (((g - b) / delta) % 6f)
+        maxC == g -> 60f * (((b - r) / delta) + 2f)
+        else -> 60f * (((r - g) / delta) + 4f)
+    }.let { if (it < 0f) it + 360f else it }
+    return floatArrayOf(h, s.coerceIn(0f, 1f), l.coerceIn(0f, 1f))
+}
+
+internal fun hslToColor(h: Float, s: Float, l: Float): Color {
+    val hue = ((h % 360f) + 360f) % 360f
+    val sat = s.coerceIn(0f, 1f)
+    val light = l.coerceIn(0f, 1f)
+    val c = (1f - abs(2f * light - 1f)) * sat
+    val x = c * (1f - abs((hue / 60f) % 2f - 1f))
+    val m = light - c / 2f
+    val (r1, g1, b1) = when {
+        hue < 60f -> Triple(c, x, 0f)
+        hue < 120f -> Triple(x, c, 0f)
+        hue < 180f -> Triple(0f, c, x)
+        hue < 240f -> Triple(0f, x, c)
+        hue < 300f -> Triple(x, 0f, c)
+        else -> Triple(c, 0f, x)
+    }
+    return Color(
+        red = (r1 + m).coerceIn(0f, 1f),
+        green = (g1 + m).coerceIn(0f, 1f),
+        blue = (b1 + m).coerceIn(0f, 1f),
     )
+}
+
+internal fun contrastRatio(foreground: Color, background: Color): Float {
+    val l1 = relativeLuminance(foreground)
+    val l2 = relativeLuminance(background)
+    val lighter = max(l1, l2)
+    val darker = min(l1, l2)
+    return (lighter + 0.05f) / (darker + 0.05f)
+}
+
+private fun relativeLuminance(color: Color): Float {
+    fun linearize(channel: Float): Float =
+        if (channel <= 0.03928f) channel / 12.92f else ((channel + 0.055f) / 1.055f).pow(2.4f)
+    return 0.2126f * linearize(color.red) + 0.7152f * linearize(color.green) + 0.0722f * linearize(color.blue)
+}
+
+private fun ensureContrast(
+    hue: Float,
+    saturation: Float,
+    initialL: Float,
+    against: Color,
+    minRatio: Float,
+    darker: Boolean,
+): Color {
+    var l = initialL.coerceIn(0.05f, 0.95f)
+    var candidate = hslToColor(hue, saturation, l)
+    var steps = 0
+    while (contrastRatio(candidate, against) < minRatio && steps < 40) {
+        l = if (darker) (l - 0.02f).coerceAtLeast(0.05f) else (l + 0.02f).coerceAtMost(0.95f)
+        candidate = hslToColor(hue, saturation, l)
+        steps++
+    }
+    return candidate
 }

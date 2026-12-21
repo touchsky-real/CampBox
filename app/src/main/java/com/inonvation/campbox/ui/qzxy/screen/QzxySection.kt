@@ -62,7 +62,7 @@ import com.inonvation.campbox.ui.AppUiState
 import com.inonvation.campbox.ui.AppViewModel
 import com.inonvation.campbox.ui.qzxy.QzxyShowerState
 import com.inonvation.campbox.ui.qzxy.QzxyUiState
-import com.inonvation.campbox.ui.theme.AppColors
+import com.inonvation.campbox.ui.theme.extraColors
 import com.inonvation.campbox.ui.theme.CardShapes
 import com.inonvation.campbox.ui.theme.Spacings
 
@@ -229,7 +229,7 @@ fun QzxyShowerSection(state: AppUiState, vm: AppViewModel, haptic: HapticFeedbac
                     modifier = Modifier.fillMaxWidth().height(44.dp),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = AppColors.stop,
+                        contentColor = MaterialTheme.extraColors.stop,
                     ),
                 ) {
                     Text("结束使用", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -260,11 +260,13 @@ fun QzxyShowerSection(state: AppUiState, vm: AppViewModel, haptic: HapticFeedbac
                             },
                             modifier = Modifier.weight(1f).height(44.dp),
                             shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.stop),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.extraColors.stop,
+                                contentColor = MaterialTheme.extraColors.onStop,
+                            ),
                         ) {
                             Text(
                                 if (retryingStop) "重试关阀" else "重试开阀",
-                                color = AppColors.white,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -349,7 +351,7 @@ private fun QzxyDeviceHeaderRow(q: QzxyUiState, phase: ShowerPhase, vm: AppViewM
                 QzxyStatusDot(
                     color = when {
                         info == null -> MaterialTheme.colorScheme.outline
-                        online -> AppColors.runningIndicator
+                        online -> MaterialTheme.extraColors.success
                         else -> MaterialTheme.colorScheme.error
                     },
                 )
@@ -456,7 +458,7 @@ private fun QzxyRunningInfo(q: QzxyUiState) {
             formatClock(q.elapsedSeconds),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
-            color = AppColors.runningIndicator,
+            color = MaterialTheme.extraColors.success,
         )
         val sub = buildString {
             append("预扣 ")
@@ -634,7 +636,7 @@ private fun QzxyDeviceRow(device: QzxyNearbyDevice, querying: Boolean, selected:
             Icon(
                 Icons.Filled.CheckCircle,
                 contentDescription = "已选择",
-                tint = AppColors.runningIndicator,
+                tint = MaterialTheme.extraColors.success,
                 modifier = Modifier.size(18.dp),
             )
         }

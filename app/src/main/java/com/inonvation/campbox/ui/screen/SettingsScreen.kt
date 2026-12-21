@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,17 +28,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,13 +59,11 @@ import android.content.Intent
 import android.net.Uri as AndroidUri
 import com.inonvation.campbox.ui.AppUiState
 import com.inonvation.campbox.ui.AppViewModel
-import com.inonvation.campbox.ui.theme.AppColors
 import com.inonvation.campbox.ui.theme.CardShapes
 import com.inonvation.campbox.ui.theme.ColorTheme
 import com.inonvation.campbox.ui.theme.Spacings
 import com.inonvation.campbox.ui.theme.ThemeMode
-import com.inonvation.campbox.ui.theme.label
-import com.inonvation.campbox.ui.theme.swatchColor
+import com.inonvation.campbox.ui.theme.extraColors
 
 /**
  * 设置页：按 外观 / 喝水·胖乖生活 / 校园网 / 洗澡·趣智校园 / 通用 / 调试 / 关于 分组，
@@ -158,7 +152,7 @@ fun SettingsScreen(state: AppUiState, vm: AppViewModel) {
                     ) {
                         ColorTheme.entries.forEach { theme ->
                             ThemeColorSwatch(
-                                color = theme.swatchColor(),
+                                color = theme.seed,
                                 label = theme.label,
                                 selected = state.colorTheme == theme,
                                 hapticEnabled = state.hapticEnabled,
@@ -437,9 +431,6 @@ fun SettingsScreen(state: AppUiState, vm: AppViewModel) {
         }
     }
 
-    state.tokenDialogText?.let { TokenDialog(token = it, title = "我的 Token", onDismiss = vm::dismissCurrentToken) }
-    state.deviceInfoDialogText?.let { TokenDialog(token = it, title = "设备信息", onDismiss = vm::dismissCurrentDeviceInfo) }
-
     if (showDisclaimerDialog) {
         InfoDialog(
             title = "免责声明",
@@ -453,83 +444,6 @@ fun SettingsScreen(state: AppUiState, vm: AppViewModel) {
                 "本人概不承担因此产生的任何责任。"
             ),
             onDismiss = { showDisclaimerDialog = false }
-        )
-    }
-
-    // 发现新版本弹窗：展示更新说明与发布日期，确认后经国内镜像下载
-    state.updateInfo?.let { info ->
-        // 勾选状态默认勾上（不再提醒 = 启动时不再自动弹），手动进设置页检查不受影响
-        var neverRemind by remember(info.version) { mutableStateOf(state.startupUpdateReminder) }
-        AlertDialog(
-            onDismissRequest = {
-                // 无论怎么关弹窗（外部点击/返回键/按钮），勾选状态都生效
-                vm.setStartupUpdateReminder(neverRemind)
-                vm.dismissUpdateDialog()
-            },
-            title = { Text("发现新版本 v${info.version}") },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 320.dp)
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    if (info.publishedAt.isNotBlank()) {
-                        Text(
-                            "发布于 ${info.publishedAt.take(10)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                    }
-                    Text(
-                        info.notes.ifBlank { "暂无更新说明" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (info.downloadUrl.isBlank()) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "未找到 APK 附件，请前往发布页手动下载",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    // 不再提醒：默认勾选，勾选后启动时不再自动弹窗
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { neverRemind = !neverRemind },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = neverRemind,
-                            onCheckedChange = { neverRemind = it },
-                        )
-                        Text(
-                            "不再提醒",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    vm.setStartupUpdateReminder(neverRemind)
-                    vm.dismissUpdateDialog()
-                    val target = info.downloadUrl.ifBlank { info.releaseUrl }
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, AndroidUri.parse(target)))
-                    }
-                }) { Text("立即更新") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    vm.setStartupUpdateReminder(neverRemind)
-                    vm.dismissUpdateDialog()
-                }) { Text("下次再说") }
-            },
         )
     }
 }
@@ -559,7 +473,7 @@ private fun AccountCard(
                 Text(
                     if (loggedIn) "已登录" else "未登录",
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (loggedIn) AppColors.runningIndicator else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (loggedIn) MaterialTheme.extraColors.success else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (loggedIn && accountLine.isNotBlank()) {

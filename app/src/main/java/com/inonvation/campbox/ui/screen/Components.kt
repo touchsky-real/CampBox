@@ -65,9 +65,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.inonvation.campbox.ui.AppUiState
-import com.inonvation.campbox.ui.theme.AppColors
 import com.inonvation.campbox.ui.theme.CardShapes
 import com.inonvation.campbox.ui.theme.Spacings
+import com.inonvation.campbox.ui.theme.extraColors
 import kotlinx.coroutines.delay
 
 /**
@@ -82,6 +82,7 @@ fun RunningIndicator(
         .animateFloat(0.3f, 1f, infiniteRepeatable(
             tween(900), RepeatMode.Reverse
         ), label = "dotA")
+    val indicatorColor = MaterialTheme.extraColors.success
     androidx.compose.foundation.layout.Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -89,17 +90,17 @@ fun RunningIndicator(
         androidx.compose.foundation.layout.Box(
             Modifier.size(8.dp)
                 .alpha(pulse)
-                .background(AppColors.runningIndicator.copy(alpha = 0.4f), CircleShape),
+                .background(indicatorColor.copy(alpha = 0.4f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             androidx.compose.foundation.layout.Box(
                 Modifier.size(4.dp)
-                    .background(AppColors.runningIndicator, CircleShape)
+                    .background(indicatorColor, CircleShape)
             )
         }
         if (showLabel) {
             Spacer(Modifier.width(6.dp))
-            Text("执行中", style = MaterialTheme.typography.bodyMedium, color = AppColors.runningIndicator)
+            Text("执行中", style = MaterialTheme.typography.bodyMedium, color = indicatorColor)
         }
     }
 }

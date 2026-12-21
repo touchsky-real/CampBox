@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import com.inonvation.campbox.data.OrderHistoryItem
-import com.inonvation.campbox.ui.theme.LogColors
+import com.inonvation.campbox.ui.theme.extraColors
 import com.inonvation.campbox.ui.theme.Spacings
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -185,7 +185,7 @@ private fun OrderCard(
                 if (item.usageConfirmed && item.originPrice != "-" && !item.abandoned) Icons.Outlined.CheckCircleOutline
                 else Icons.Outlined.Info,
                 contentDescription = if (item.usageConfirmed && item.originPrice != "-" && !item.abandoned) "已完成" else "待确认",
-                tint = if (item.usageConfirmed && item.originPrice != "-" && !item.abandoned) LogColors.success
+                tint = if (item.usageConfirmed && item.originPrice != "-" && !item.abandoned) MaterialTheme.extraColors.success
                 else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(16.dp)
             )
