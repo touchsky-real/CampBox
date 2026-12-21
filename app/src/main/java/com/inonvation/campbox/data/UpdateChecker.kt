@@ -16,7 +16,7 @@ data class UpdateInfo(
 )
 
 object UpdateChecker {
-    private const val REPO = "touchsky-real/light-life"
+    private const val REPO = "touchsky-real/CampBox"
     private const val RELEASE_PAGE = "https://github.com/$REPO/releases/latest"
     private const val LATEST_API = "https://api.github.com/repos/$REPO/releases/latest"
 
@@ -64,7 +64,7 @@ object UpdateChecker {
                 return@runCatching UpdateInfo(
                     version = tag,
                     notes = json.optString("body").trim(),
-                    downloadUrl = if (mirror.isEmpty()) apkUrl else "$mirror$apkUrl",
+                    downloadUrl = resolveDownloadUrl(apkUrl, mirror),
                     releaseUrl = RELEASE_PAGE,
                     publishedAt = json.optString("published_at"),
                 )
@@ -74,6 +74,13 @@ object UpdateChecker {
         }
         throw lastError ?: IllegalStateException("所有更新源均不可用")
     }
+}
+
+/** 仅在存在有效 APK 附件地址时套用镜像前缀，避免无附件时拼出镜像首页。 */
+internal fun resolveDownloadUrl(apkUrl: String, mirror: String): String {
+    val trimmed = apkUrl.trim()
+    if (trimmed.isEmpty()) return ""
+    return if (mirror.isEmpty()) trimmed else "$mirror$trimmed"
 }
 
 /** 版本号比较：candidate 比 current 新时返回 true；容忍 v 前缀，按「.」分段取数字前缀比较 */

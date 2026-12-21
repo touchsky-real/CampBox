@@ -40,6 +40,14 @@ class SignInRunner(
         return p.getString(KEY_DONE_DATE, "") == today() && p.getBoolean(KEY_DONE, false)
     }
 
+    /** 退出或切换账号时清除今日签到标记，避免新账号继承旧账号状态 */
+    fun clearTodayStatus() {
+        prefs?.edit()
+            ?.remove(KEY_DONE)
+            ?.remove(KEY_DONE_DATE)
+            ?.apply()
+    }
+
     private fun markSignedInToday() {
         prefs?.edit()
             ?.putBoolean(KEY_DONE, true)
@@ -57,7 +65,12 @@ class SignInRunner(
             userAgent = userAgent,
             fields = mapOf("activityId" to "600001", "token" to token),
         )
-        return when (res.codeInt()) {
+        val code = res.codeInt()
+        val message = res.messageText()
+        if (code != 0 && code != 33001 && TokenExpiredException.isTokenExpired(code, message)) {
+            throw TokenExpiredException(message)
+        }
+        return when (code) {
             0 -> {
                 markSignedInToday()
                 val integral = (res.dataMap()["totalIntegral"] as? Number)?.toInt()
@@ -67,7 +80,7 @@ class SignInRunner(
                 markSignedInToday()
                 SignInResult(success = true, alreadySigned = true, message = "今天已经签到过")
             }
-            else -> SignInResult(success = false, message = res.messageText())
+            else -> SignInResult(success = false, message = message)
         }
     }
 
@@ -102,6 +115,7 @@ class SignInRunner(
         return withContext(Dispatchers.IO) {
             client.newCall(req).execute().use { response ->
                 val body = response.body?.string().orEmpty()
+                if (response.code == 401) throw TokenExpiredException("登录已失效")
                 if (!response.isSuccessful) error("HTTP ${response.code}: ${body.take(200)}")
                 runCatching { jsonAdapter.fromJson(body).orEmpty() }
                     .getOrElse { error("响应解析失败：${it.message ?: body.take(200)}") }
@@ -117,7 +131,7 @@ class SignInRunner(
         channel: String,
     ): okhttp3.Headers {
         val host = url.toHttpUrlOrNull()?.host ?: url.removePrefix("https://").substringBefore('/')
-        val sign = sign(timestamp, url, token)
+        val sign = sign(timestamp, url, token, channel)
         val headers = okhttp3.Headers.Builder()
             .add("Authorization", token)
             .add("token", token)
@@ -135,11 +149,11 @@ class SignInRunner(
         return headers.build()
     }
 
-    private fun sign(timestamp: String, url: String, token: String): String {
+    private fun sign(timestamp: String, url: String, token: String, channel: String): String {
         // encodedPath 保留开头的 /，与主客户端和官方签名格式一致。
         val path = requireNotNull(url.toHttpUrlOrNull()) { "签到接口地址无效" }.encodedPath
         return sha256(
-            "appSecret=$ANDROID_SECRET&channel=android_app&timestamp=$timestamp&token=$token&version=$VERSION&$path",
+            "appSecret=$ANDROID_SECRET&channel=$channel&timestamp=$timestamp&token=$token&version=$VERSION&$path",
         )
     }
 

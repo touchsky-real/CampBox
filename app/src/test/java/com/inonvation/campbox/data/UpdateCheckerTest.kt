@@ -40,4 +40,17 @@ class UpdateCheckerTest {
     fun `带v前缀的标签同样可以比较`() {
         assertTrue(isNewerVersion("v3.1.2", "3.1.1"))
     }
+
+    @Test
+    fun `缺少APK附件时不拼接镜像前缀`() {
+        kotlin.test.assertEquals("", resolveDownloadUrl("", "https://gh-proxy.com/"))
+        kotlin.test.assertEquals("", resolveDownloadUrl("   ", "https://gh-proxy.com/"))
+    }
+
+    @Test
+    fun `存在APK附件时按镜像前缀拼接或直连`() {
+        val apk = "https://github.com/touchsky-real/CampBox/releases/download/v3.1.10/CampBox.apk"
+        kotlin.test.assertEquals("https://gh-proxy.com/$apk", resolveDownloadUrl(apk, "https://gh-proxy.com/"))
+        kotlin.test.assertEquals(apk, resolveDownloadUrl(apk, ""))
+    }
 }

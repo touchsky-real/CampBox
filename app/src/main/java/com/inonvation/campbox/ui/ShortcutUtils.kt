@@ -1,4 +1,4 @@
-﻿package com.inonvation.campbox.ui
+package com.inonvation.campbox.ui
 
 import android.content.Context
 import android.content.Intent
@@ -24,7 +24,7 @@ const val ACTION_OPEN_DEVICE_SHORTCUT = "com.inonvation.campbox.OPEN_DEVICE_SHOR
 const val EXTRA_GOODS_ID = "goods_id"
 const val EXTRA_DEVICE_ID = "device_id"
 const val EXTRA_GOODS_NAME = "goods_name"
-const val PROJECT_URL = "https://github.com/Inonvation/light-life"
+const val PROJECT_URL = "https://github.com/touchsky-real/CampBox"
 
 fun shortcutRequestFromIntent(intent: Intent?): DeviceShortcutRequest? {
     if (intent?.action != ACTION_OPEN_DEVICE_SHORTCUT) return null
@@ -33,6 +33,16 @@ fun shortcutRequestFromIntent(intent: Intent?): DeviceShortcutRequest? {
         id = intent.getStringExtra(EXTRA_DEVICE_ID),
         goodsName = intent.getStringExtra(EXTRA_GOODS_NAME),
     )
+}
+
+/** 提取并清除快捷方式 Intent，防止旋转屏幕等配置变化后重复触发开水。 */
+fun consumeShortcutRequestFromIntent(intent: Intent?): DeviceShortcutRequest? {
+    val request = shortcutRequestFromIntent(intent) ?: return null
+    intent?.action = null
+    intent?.removeExtra(EXTRA_GOODS_ID)
+    intent?.removeExtra(EXTRA_DEVICE_ID)
+    intent?.removeExtra(EXTRA_GOODS_NAME)
+    return request
 }
 
 fun pinDeviceShortcut(context: Context, device: DeviceItem) {

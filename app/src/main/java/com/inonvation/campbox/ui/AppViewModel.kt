@@ -81,6 +81,8 @@ class AppViewModel(
             hasToken = repository.localToken() != null,
             phone = repository.readPhone() ?: "",
             orderHistory = repository.orderHistory(),
+            themeMode = themePreferences?.getThemeMode() ?: ThemeMode.SYSTEM,
+            colorTheme = themePreferences?.getColorTheme() ?: ColorTheme.GREEN,
             appVersion = appVersion,
         ),
     )
@@ -104,21 +106,6 @@ class AppViewModel(
 
     private fun showToast(message: String) { _events.trySend(UiEvent.Toast(message)) }
     private fun showError(message: String) { _events.trySend(UiEvent.Error(friendlyErrorMessage(message))) }
-
-    private fun friendlyErrorMessage(raw: String): String {
-        val lower = raw.lowercase()
-        return when {
-            "unknownhostexception" in lower || "unable to resolve host" in lower -> "网络连接失败，请检查网络设置"
-            "connectexception" in lower || "failed to connect" in lower -> "无法连接服务器，请稍后再试"
-            "sockettimeoutexception" in lower || "timeout" in lower -> "请求超时，请检查网络后重试"
-            "sslhandshakeexception" in lower -> "网络安全验证失败"
-            "eofexception" in lower -> "数据传输中断，请重试"
-            "请先登录" in raw -> "请先登录"
-            "500" in raw || "502" in raw || "503" in raw || "504" in raw -> "服务器繁忙，请稍后再试"
-            " 401 " in raw || " 403 " in raw || "http 401" in lower || "http 403" in lower -> "请求被拒绝，请检查权限"
-            else -> raw.ifBlank { "操作失败，请重试" }
-        }
-    }
 
     // ── 控制器 ──
     private val authController: AuthController by lazy {
@@ -291,12 +278,6 @@ class AppViewModel(
                 startupUpdateReminder = it.isStartupUpdateReminderEnabled(),
             ) }
         }
-        themePreferences?.let {
-            _state.update { s -> s.copy(
-                themeMode = it.getThemeMode(),
-                colorTheme = it.getColorTheme(),
-            ) }
-        }
         quickLinkStore?.let {
             _state.update { s -> s.copy(quickLinks = it.getLinks(), quickLinksEnabled = it.isEnabled()) }
         }
@@ -329,9 +310,11 @@ class AppViewModel(
     fun login() = authController.login()
     fun logout() {
         pendingWaterPermissionDevice = null
+        pendingOrdersRepairJob?.cancel()
         unlockJob?.cancel()
+        signInRunner.clearTodayStatus()
         authController.logout()
-        _state.update { it.copy(unlocking = false, unlockElapsedSeconds = 0) }
+        _state.update { it.copy(unlocking = false, unlockElapsedSeconds = 0, signInDoneToday = false) }
     }
 
     // ── 签到 ──
@@ -745,8 +728,9 @@ class AppViewModel(
                         }
                         if (reconciled > 0) refreshBalance(silent = true)
                         // 用户无需盯补查过程：修好一笔轻提示一笔，弃单不打扰
+                        val pendingOrderNos = stillPending.mapTo(HashSet()) { it.orderNo }
                         for (item in repository.orderHistory()) {
-                            if (item.orderNo in stillPending.map { it.orderNo } &&
+                            if (item.orderNo in pendingOrderNos &&
                                 item.usageConfirmed && !item.abandoned && item.originPrice != "-"
                             ) {
                                 showToast("上一单账单已确认 ¥${item.originPrice}")
@@ -927,7 +911,10 @@ class AppViewModel(
      */
     fun resetDeviceId() {
         DeviceIdProvider.reset(context)
+        pendingWaterPermissionDevice = null
+        pendingOrdersRepairJob?.cancel()
         unlockJob?.cancel()
+        signInRunner.clearTodayStatus()
         repository.clearToken()
         repository.savePhone("")
         _state.update {
@@ -935,6 +922,9 @@ class AppViewModel(
                 hasToken = false, phone = "", code = "",
                 balance = null, devices = emptyList(),
                 unlocking = false, unlockElapsedSeconds = 0,
+                unlockFlowState = UnlockFlowState.Idle,
+                unlockStatus = null, unlockingDeviceId = null,
+                signInDoneToday = false,
             )
         }
         showToast("设备标识已重置，请重新登录")
@@ -943,7 +933,26 @@ class AppViewModel(
     // ── Lifecycle ──
     override fun onCleared() {
         unlockTimerJob?.cancel()
+        qzxyController.dispose()
         super.onCleared()
+    }
+}
+
+private val HTTP_5XX_REGEX = Regex("""(?i)\bHTTP\s*50[0234]\b""")
+
+internal fun friendlyErrorMessage(raw: String): String {
+    val lower = raw.lowercase()
+    val trimmed = raw.trim()
+    return when {
+        "unknownhostexception" in lower || "unable to resolve host" in lower -> "网络连接失败，请检查网络设置"
+        "connectexception" in lower || "failed to connect" in lower -> "无法连接服务器，请稍后再试"
+        "sockettimeoutexception" in lower || "timeout" in lower -> "请求超时，请检查网络后重试"
+        "sslhandshakeexception" in lower -> "网络安全验证失败"
+        "eofexception" in lower -> "数据传输中断，请重试"
+        "请先登录" in raw -> "请先登录"
+        HTTP_5XX_REGEX.containsMatchIn(raw) || trimmed in setOf("500", "502", "503", "504") -> "服务器繁忙，请稍后再试"
+        " 401 " in raw || " 403 " in raw || "http 401" in lower || "http 403" in lower -> "请求被拒绝，请检查权限"
+        else -> raw.ifBlank { "操作失败，请重试" }
     }
 }
 

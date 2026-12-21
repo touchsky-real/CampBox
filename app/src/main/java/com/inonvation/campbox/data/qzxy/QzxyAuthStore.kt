@@ -1,21 +1,14 @@
 package com.inonvation.campbox.data.qzxy
 
 import android.content.Context
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
+import com.inonvation.campbox.data.openEncryptedPrefs
 
 /**
  * 趣智校园会话与绑定设备存储。
  * 与胖乖生活平台的 TokenStore 相互独立，两套账号互不影响。
  */
 class QzxyAuthStore(context: Context) {
-    private val prefs = EncryptedSharedPreferences.create(
-        context,
-        "qzxy_secure_auth",
-        MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-    )
+    private val prefs = openEncryptedPrefs(context, "qzxy_secure_auth")
 
     fun readSession(): QzxySession? {
         val loginCode = prefs.getString(KEY_LOGIN_CODE, null)?.takeIf { it.isNotBlank() } ?: return null

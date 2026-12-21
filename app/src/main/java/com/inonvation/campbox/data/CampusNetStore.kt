@@ -3,8 +3,6 @@ package com.inonvation.campbox.data
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
 
 /**
  * 校园网认证账号存储（学号 + 密码，仅用于向校园网网关认证）。
@@ -13,13 +11,7 @@ import androidx.security.crypto.MasterKey
  */
 class CampusNetStore(context: Context) {
     private val appContext = context.applicationContext
-    private val prefs = EncryptedSharedPreferences.create(
-        appContext,
-        "secure_campus_net",
-        MasterKey.Builder(appContext).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-    )
+    private val prefs = openEncryptedPrefs(appContext, "secure_campus_net")
 
     init {
         migrateLegacyPlaintext()

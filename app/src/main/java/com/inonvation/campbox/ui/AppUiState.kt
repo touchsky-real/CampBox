@@ -33,7 +33,9 @@ sealed class UnlockFlowState {
 }
 
 internal fun AppUiState.withRepairedWaterOrders(
-    history: List<OrderHistoryItem>, totals: WaterHistoryTotals = WaterHistoryTotals.from(history),
+    history: List<OrderHistoryItem>,
+    totals: WaterHistoryTotals = WaterHistoryTotals.from(history),
+    now: java.util.Calendar = java.util.Calendar.getInstance(),
 ): AppUiState {
     val currentOrderNo = when (val flow = unlockFlowState) {
         is UnlockFlowState.Pending -> flow.result.orderNo
@@ -48,6 +50,7 @@ internal fun AppUiState.withRepairedWaterOrders(
         totalWaterCount = totals.confirmedCount,
         totalWaterSpending = totals.spendingText,
         unlockFlowState = repaired?.let { UnlockFlowState.Success(it.toUnlockResult()) } ?: unlockFlowState,
+        waterStats = if (showWaterStats) WaterUsageStats.from(history, now) else waterStats,
     )
 }
 

@@ -249,6 +249,9 @@ class QzxyController(
         showError("趣智校园登录已失效，请重新登录")
     }
 
+    /** ViewModel 销毁时释放蓝牙扫描、GATT 连接与计时器，避免资源泄漏 */
+    fun dispose() = stopEverything()
+
     private fun stopEverything() {
         smsTimerJob?.cancel()
         smsDeadline = 0

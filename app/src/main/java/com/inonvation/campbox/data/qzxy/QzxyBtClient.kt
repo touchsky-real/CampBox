@@ -13,6 +13,7 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -57,6 +58,8 @@ class QzxyBtClient private constructor(
     @Volatile
     private var linkAlive = false
     private var connectedAddress: String? = null
+    @Volatile
+    private var pendingDescriptorWrite: CompletableDeferred<Int>? = null
 
     val isConnected: Boolean
         get() = linkAlive && gatt != null
@@ -84,6 +87,8 @@ class QzxyBtClient private constructor(
             ?: throw IllegalStateException("本机没有蓝牙适配器")
         if (!adapter.isEnabled) throw IllegalStateException("请先打开系统蓝牙")
 
+        val connected = CompletableDeferred<Unit>()
+        val mtuReady = CompletableDeferred<Unit>()
         val discovered = CompletableDeferred<Unit>()
         val device = adapter.getRemoteDevice(address)
         val callback = object : BluetoothGattCallback() {
@@ -91,18 +96,17 @@ class QzxyBtClient private constructor(
                 when (newState) {
                     BluetoothProfile.STATE_CONNECTED -> {
                         linkAlive = true
-                        // 先把 MTU 抬上去：查询帧加 # 与换行正好 20 字节，之后的 downData 更长。
-                        // 协商失败也不要紧，写入按实际 MTU 分包
-                        gatt.requestMtu(REQUESTED_MTU)
-                        gatt.discoverServices()
+                        connected.complete(Unit)
                     }
                     BluetoothProfile.STATE_DISCONNECTED -> {
                         // 无论建链是否完成都要摘掉存活标记：建链后的意外断连若不处理，
                         // isConnected 会一直返回 true，后续写入全部发向已断的链路
                         linkAlive = false
-                        if (!discovered.isCompleted) {
-                            discovered.completeExceptionally(IllegalStateException("设备已断开（状态码 $status）"))
-                        }
+                        val error = IllegalStateException("设备已断开（状态码 $status）")
+                        if (!connected.isCompleted) connected.completeExceptionally(error)
+                        if (!mtuReady.isCompleted) mtuReady.complete(Unit)
+                        if (!discovered.isCompleted) discovered.completeExceptionally(error)
+                        pendingDescriptorWrite?.complete(status)
                     }
                 }
             }
@@ -129,6 +133,15 @@ class QzxyBtClient private constructor(
 
             override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
                 if (status == BluetoothGatt.GATT_SUCCESS) this@QzxyBtClient.mtu = mtu
+                mtuReady.complete(Unit)
+            }
+
+            override fun onDescriptorWrite(
+                gatt: BluetoothGatt,
+                descriptor: BluetoothGattDescriptor,
+                status: Int,
+            ) {
+                pendingDescriptorWrite?.complete(status)
             }
 
             override fun onCharacteristicChanged(
@@ -151,15 +164,27 @@ class QzxyBtClient private constructor(
         }
 
         try {
-            gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
+            val activeGatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
+            gatt = activeGatt
             try {
-                withTimeout(timeoutMs) { discovered.await() }
+                withTimeout(timeoutMs) {
+                    connected.await()
+                    // Android GATT 同一时刻只允许一个在途操作：先等 MTU 协商落定，再做服务发现
+                    val mtuRequested = runCatching { activeGatt.requestMtu(REQUESTED_MTU) }.getOrDefault(false)
+                    if (mtuRequested) {
+                        withTimeoutOrNull(MTU_TIMEOUT_MS) { mtuReady.await() }
+                    }
+                    if (!activeGatt.discoverServices()) {
+                        throw IllegalStateException("无法启动蓝牙服务发现")
+                    }
+                    discovered.await()
+                    enableNotifications()
+                }
             } catch (_: TimeoutCancellationException) {
                 throw IllegalStateException("连接热水器超时，请靠近设备重试")
             }
-            enableNotifications()
             connectedAddress = address
-            Log.i(TAG, "已连接 $address，可写特征值 ${writeCharacteristics.size} 个")
+            Log.i(TAG, "已连接 $address，MTU=$mtu，可写特征值 ${writeCharacteristics.size} 个")
         } catch (e: Exception) {
             close()
             throw e
@@ -167,12 +192,11 @@ class QzxyBtClient private constructor(
     }
 
     /**
-     * 打开回包口的通知。只开已知的那条（透传回包口，流控口其次）：
-     * Android 的 GATT 同一时刻只允许一个操作在飞，连着写 CCCD 后面的会被静默丢掉。
-     * 服务表里认不出时退回全开——没见过的设备也不能收不到回包。
+     * 串行打开回包口通知，每条 CCCD 等待 onDescriptorWrite 落定后再写下一条。
+     * 只开已知的那条（透传回包口，流控口其次）；服务表里认不出时退回全开。
      */
     @SuppressLint("MissingPermission")
-    private fun enableNotifications() {
+    private suspend fun enableNotifications() {
         val current = gatt ?: return
         val notifiable = current.services
             .flatMap { service -> service.characteristics }
@@ -186,20 +210,30 @@ class QzxyBtClient private constructor(
         val preferred = notifiable
             .filter { it.uuid == READ_UUID || it.uuid == FLOW_CONTROL_UUID }
             .sortedBy { if (it.uuid == READ_UUID) 0 else 1 }
-        (preferred.ifEmpty { notifiable }).forEach { characteristic ->
+        for (characteristic in preferred.ifEmpty { notifiable }) {
             runCatching {
                 current.setCharacteristicNotification(characteristic, true)
-                characteristic.getDescriptor(CCCD_UUID)?.let { descriptor ->
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        current.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
-                    } else {
-                        @Suppress("DEPRECATION")
-                        descriptor.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-                        @Suppress("DEPRECATION")
-                        current.writeDescriptor(descriptor)
-                    }
+                val descriptor = characteristic.getDescriptor(CCCD_UUID) ?: return@runCatching
+                val value = if (characteristic.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0) {
+                    BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                } else {
+                    BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
+                }
+                val deferred = CompletableDeferred<Int>()
+                pendingDescriptorWrite = deferred
+                val queued = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    current.writeDescriptor(descriptor, value) == BluetoothStatusCodes.SUCCESS
+                } else {
+                    @Suppress("DEPRECATION")
+                    descriptor.value = value
+                    @Suppress("DEPRECATION")
+                    current.writeDescriptor(descriptor)
+                }
+                if (queued) {
+                    withTimeoutOrNull(DESCRIPTOR_TIMEOUT_MS) { deferred.await() }
                 }
             }
+            pendingDescriptorWrite = null
         }
     }
 
@@ -263,19 +297,19 @@ class QzxyBtClient private constructor(
         characteristic: BluetoothGattCharacteristic,
         payload: ByteArray,
     ) {
+        val writeType = if (characteristic.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0) {
+            BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+        } else {
+            BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        }
         // Android 的 GATT 同一时刻只允许一个操作在飞，排队失败时 writeCharacteristic
-        // 返回 false 且不报错。刚连上时最常见：CCCD 写还没落地，第一条指令就被丢了，
-        // 现象是「连接后的第一条命令超时」。所以重试几次，别把 false 当成功
+        // 返回 false 且不报错，重试几次避免偶发忙状态丢包。
         repeat(WRITE_ATTEMPTS) { attempt ->
             val queued = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                gatt.writeCharacteristic(
-                    characteristic,
-                    payload,
-                    BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT,
-                ) == BluetoothStatusCodes.SUCCESS
+                gatt.writeCharacteristic(characteristic, payload, writeType) == BluetoothStatusCodes.SUCCESS
             } else {
                 @Suppress("DEPRECATION")
-                characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                characteristic.writeType = writeType
                 @Suppress("DEPRECATION")
                 characteristic.value = payload
                 @Suppress("DEPRECATION")
@@ -308,6 +342,8 @@ class QzxyBtClient private constructor(
     /** 断开并释放。结束使用、重连前、异常分支都调它，不抛异常 */
     @SuppressLint("MissingPermission")
     fun close() {
+        pendingDescriptorWrite?.cancel()
+        pendingDescriptorWrite = null
         runCatching { gatt?.disconnect() }
         runCatching { gatt?.close() }
         gatt = null
@@ -322,6 +358,8 @@ class QzxyBtClient private constructor(
         private const val TAG = "QzxyBt"
         private const val DEFAULT_MTU = 23
         private const val REQUESTED_MTU = 247
+        private const val MTU_TIMEOUT_MS = 1_500L
+        private const val DESCRIPTOR_TIMEOUT_MS = 1_000L
         private const val MIN_CHUNK_BYTES = 20
         private const val WRITE_GAP_MS = 30L
         private const val WRITE_ATTEMPTS = 5
@@ -348,6 +386,9 @@ class QzxyBtClient private constructor(
                 try {
                     client.connect(address, timeoutMs)
                     return client
+                } catch (e: CancellationException) {
+                    client.close()
+                    throw e
                 } catch (e: IllegalStateException) {
                     client.close()
                     lastError = e.message ?: lastError

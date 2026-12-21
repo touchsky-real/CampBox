@@ -19,14 +19,15 @@ class OrderHistoryStore(context: Context) {
             Types.newParameterizedType(List::class.java, OrderHistoryItem::class.java),
         )
 
+    @Synchronized
     fun list(): List<OrderHistoryItem> {
         val raw = prefs.getString(KEY_ORDERS, null) ?: return emptyList()
         return runCatching { adapter.fromJson(raw).orEmpty() }.getOrDefault(emptyList())
     }
 
+    @Synchronized
     fun add(item: OrderHistoryItem) {
         val previous = list()
-        val ledger = readLedger()
         val next = (previous.filterNot { it.orderNo == item.orderNo } + item)
             .sortedByDescending { it.completedAt }
             .take(MAX_HISTORY)
@@ -40,6 +41,7 @@ class OrderHistoryStore(context: Context) {
      * 批量导入官方账单：按 orderNo 去重，只补本机没有的订单，已有记录（含待确认）一律不覆盖。
      * 全部新订单计入账本（包括被裁剪出明细列表的旧订单）。
      */
+    @Synchronized
     fun mergeAll(incoming: List<OrderHistoryItem>) {
         val previous = list()
         val fresh = incoming
@@ -54,11 +56,13 @@ class OrderHistoryStore(context: Context) {
     }
 
     /** 直接替换一笔订单（补查回填用），并同步账本 */
+    @Synchronized
     fun replace(item: OrderHistoryItem) = add(item)
 
     /**
      * 累计值：直接由账本汇总。账本为空（老版本升级或账本损坏）时从现存明细重建并回写。
      */
+    @Synchronized
     fun totals(): WaterHistoryTotals {
         val ledger = readLedger()
         if (ledger.isEmpty()) {
@@ -74,6 +78,7 @@ class OrderHistoryStore(context: Context) {
     }
 
     /** 重置：明细、账本、开关标记一并清空 */
+    @Synchronized
     fun clearAll() {
         prefs.edit().clear().apply()
     }

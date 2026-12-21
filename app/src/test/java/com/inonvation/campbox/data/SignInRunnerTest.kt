@@ -24,4 +24,19 @@ class SignInRunnerTest {
             assertEquals(ApiConfig.USER_AGENT, headers["User-Agent"])
         }
     }
+
+    @Test fun `签名使用传入的channel参数而非写死android_app`() {
+        val runner = SignInRunner({ "token" })
+        val path = "/signin/doUserSignIn"
+        val timestamp = "1797165543000"
+        val channel = "alipay"
+        val headers = runner.headers(
+            "https://userapi.qiekj.com$path", "tok", ApiConfig.USER_AGENT, timestamp, channel,
+        )
+        val text = "appSecret=${ApiConfig.ANDROID_SECRET}&channel=$channel" +
+            "&timestamp=$timestamp&token=tok&version=${ApiConfig.VERSION}&$path"
+        val expected = MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        assertEquals(expected, headers["sign"])
+    }
 }

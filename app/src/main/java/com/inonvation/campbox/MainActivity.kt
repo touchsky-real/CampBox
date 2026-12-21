@@ -4,23 +4,37 @@ import android.Manifest
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -38,83 +52,116 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.inonvation.campbox.data.AppRepository
 import com.inonvation.campbox.data.DeviceIdProvider
 import com.inonvation.campbox.data.OrderHistoryStore
-import com.inonvation.campbox.data.UserPrefsStore
 import com.inonvation.campbox.data.QuickLinkStore
 import com.inonvation.campbox.data.TokenStore
+import com.inonvation.campbox.data.UpdateInfo
+import com.inonvation.campbox.data.UserPrefsStore
 import com.inonvation.campbox.data.WaterLocationProvider
 import com.inonvation.campbox.data.qzxy.QzxyAuthStore
 import com.inonvation.campbox.data.qzxy.QzxyRepository
 import com.inonvation.campbox.ui.AppViewModel
-import com.inonvation.campbox.ui.AppViewModelFactory
+import com.inonvation.campbox.ui.DeviceShortcutRequest
 import com.inonvation.campbox.ui.StrongHaptics
 import com.inonvation.campbox.ui.UiEvent
+import com.inonvation.campbox.ui.consumeShortcutRequestFromIntent
 import com.inonvation.campbox.ui.screen.OrderHistoryBottomSheet
 import com.inonvation.campbox.ui.screen.QuickLinksSettingsScreen
 import com.inonvation.campbox.ui.screen.SettingsScreen
 import com.inonvation.campbox.ui.screen.SimpleScreen
-import com.inonvation.campbox.ui.screen.WaterStatsBottomSheet
 import com.inonvation.campbox.ui.screen.TokenDialog
-import com.inonvation.campbox.ui.shortcutRequestFromIntent
+import com.inonvation.campbox.ui.screen.WaterStatsBottomSheet
 import com.inonvation.campbox.ui.theme.DeviceControlTheme
 import com.inonvation.campbox.ui.theme.ThemeMode
 import com.inonvation.campbox.ui.theme.ThemePreferences
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
+    private val pendingShortcut = MutableStateFlow<DeviceShortcutRequest?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val repository = AppRepository(
-            tokenStore = TokenStore(applicationContext),
-            orderHistoryStore = OrderHistoryStore(applicationContext),
-            locationProvider = WaterLocationProvider(applicationContext),
-            deviceIdProvider = { DeviceIdProvider.deviceId(applicationContext) },
-        )
-        val userPrefsStore = UserPrefsStore(applicationContext)
-        val themePrefs = ThemePreferences(applicationContext)
-        val quickLinkStore = QuickLinkStore(applicationContext)
-        val qzxyRepository = QzxyRepository(applicationContext, QzxyAuthStore(applicationContext))
-        val factory = AppViewModelFactory(
-            application = application,
-            repository = repository,
-            appVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown",
-            userPrefsStore = userPrefsStore,
-            themePreferences = themePrefs,
-            quickLinkStore = quickLinkStore,
-            qzxyRepository = qzxyRepository,
-        )
+        enableEdgeToEdge()
+        consumeShortcutRequestFromIntent(intent)?.let { pendingShortcut.value = it }
+
+        val app = application
+        val appVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown"
+        // Store / Repository 延后到 ViewModel 真正创建时构造，避免旋转或切暗色时重复做加密存储 I/O。
+        val factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                val appCtx = app.applicationContext
+                val repository = AppRepository(
+                    tokenStore = TokenStore(appCtx),
+                    orderHistoryStore = OrderHistoryStore(appCtx),
+                    locationProvider = WaterLocationProvider(appCtx),
+                    deviceIdProvider = { DeviceIdProvider.deviceId(appCtx) },
+                )
+                return AppViewModel(
+                    application = app,
+                    repository = repository,
+                    appVersion = appVersion,
+                    userPrefsStore = UserPrefsStore(appCtx),
+                    themePreferences = ThemePreferences(appCtx),
+                    quickLinkStore = QuickLinkStore(appCtx),
+                    qzxyRepository = QzxyRepository(appCtx, QzxyAuthStore(appCtx)),
+                ) as T
+            }
+        }
+
         setContent {
             val vm: AppViewModel = viewModel(factory = factory)
             // 顶层主题只订阅外观设置，计时、日志等状态由 AppRoot 自己处理。
             val appearance by vm.appearance.collectAsState()
+            val darkTheme = when (appearance.first) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.DARK -> true
+                ThemeMode.LIGHT -> false
+            }
+            // 状态栏和导航栏图标深浅跟随应用实际主题模式，而非写死浅色。
+            LaunchedEffect(darkTheme) {
+                val barStyle = if (darkTheme) {
+                    SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+            }
             DeviceControlTheme(
-                darkTheme = when (appearance.first) {
-                    ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                    ThemeMode.DARK -> true
-                    ThemeMode.LIGHT -> false
-                },
+                darkTheme = darkTheme,
                 colorTheme = appearance.second,
             ) {
                 // 全局换用强触感实现，绕开系统「触摸时振动」开关
                 val view = LocalView.current
                 val haptics = remember(view, vm) { StrongHaptics(view) { vm.state.value.hapticEnabled } }
                 CompositionLocalProvider(LocalHapticFeedback provides haptics) {
-                    AppRoot(vm)
+                    AppRoot(vm = vm, pendingShortcut = pendingShortcut)
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumeShortcutRequestFromIntent(intent)?.let { pendingShortcut.value = it }
     }
 }
 
 
 @Composable
-private fun AppRoot(vm: AppViewModel) {
+private fun AppRoot(vm: AppViewModel, pendingShortcut: MutableStateFlow<DeviceShortcutRequest?>) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onResume() }
     val state by vm.state.collectAsState()
+    val shortcutRequest by pendingShortcut.collectAsState()
     val context = LocalContext.current
     // 结算期间保持屏幕常亮：国产 ROM 息屏后几秒内会掐断后台网络，账单轮询会一直失败
     val activity = context as? Activity
@@ -179,8 +226,10 @@ private fun AppRoot(vm: AppViewModel) {
         }
     }
 
-    LaunchedEffect(vm) {
-        shortcutRequestFromIntent((context as? ComponentActivity)?.intent)?.let(vm::openDeviceShortcut)
+    LaunchedEffect(shortcutRequest) {
+        val request = shortcutRequest ?: return@LaunchedEffect
+        pendingShortcut.value = null
+        vm.openDeviceShortcut(request)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -268,6 +317,95 @@ private fun AppRoot(vm: AppViewModel) {
         )
     }
 
+    // 发现新版本弹窗放在顶层：启动自动检查与设置页手动检查共用，不依赖设置页是否打开。
+    state.updateInfo?.let { info ->
+        UpdateAvailableDialog(
+            info = info,
+            startupUpdateReminder = state.startupUpdateReminder,
+            onDismiss = { neverRemind ->
+                vm.setStartupUpdateReminder(!neverRemind)
+                vm.dismissUpdateDialog()
+            },
+            onDownload = { neverRemind ->
+                vm.setStartupUpdateReminder(!neverRemind)
+                vm.dismissUpdateDialog()
+                val target = info.downloadUrl.ifBlank { info.releaseUrl }
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
+                }.onFailure {
+                    Toast.makeText(context, "未找到可用的浏览器", Toast.LENGTH_LONG).show()
+                }
+            },
+        )
+    }
+
     state.tokenDialogText?.let { TokenDialog(token = it, title = "我的 Token", onDismiss = vm::dismissCurrentToken) }
     state.deviceInfoDialogText?.let { TokenDialog(token = it, title = "设备信息", onDismiss = vm::dismissCurrentDeviceInfo) }
+}
+
+@Composable
+private fun UpdateAvailableDialog(
+    info: UpdateInfo,
+    startupUpdateReminder: Boolean,
+    onDismiss: (neverRemind: Boolean) -> Unit,
+    onDownload: (neverRemind: Boolean) -> Unit,
+) {
+    // neverRemind 与 startupUpdateReminder 互为取反：勾选「不再提醒」后启动不再自动弹。
+    var neverRemind by remember(info.version, startupUpdateReminder) { mutableStateOf(!startupUpdateReminder) }
+    AlertDialog(
+        onDismissRequest = { onDismiss(neverRemind) },
+        title = { Text("发现新版本 v${info.version}") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 320.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                if (info.publishedAt.isNotBlank()) {
+                    Text(
+                        "发布于 ${info.publishedAt.take(10)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
+                Text(
+                    info.notes.ifBlank { "暂无更新说明" },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (info.downloadUrl.isBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "未找到 APK 附件，请前往发布页手动下载",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { neverRemind = !neverRemind },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = neverRemind,
+                        onCheckedChange = { neverRemind = it },
+                    )
+                    Text(
+                        "不再提醒",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onDownload(neverRemind) }) { Text("立即更新") }
+        },
+        dismissButton = {
+            TextButton(onClick = { onDismiss(neverRemind) }) { Text("下次再说") }
+        },
+    )
 }
