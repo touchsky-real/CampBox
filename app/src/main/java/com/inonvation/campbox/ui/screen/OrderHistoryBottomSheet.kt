@@ -63,13 +63,14 @@ fun OrderHistoryBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    var expandedIndex by remember { mutableStateOf(-1) }
+    var expandedOrderNo by remember { mutableStateOf<String?>(null) }
     val dateFormat = remember { SimpleDateFormat("MM-dd HH:mm", Locale.CHINA) }
 
     ModalBottomSheet(
         onDismissRequest = { scope.launch { sheetState.hide(); onDismiss() } },
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        shape = com.inonvation.campbox.ui.theme.CardShapes.sheetCorner,
+        containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(
             modifier = Modifier
@@ -123,12 +124,12 @@ fun OrderHistoryBottomSheet(
                             OrderDateSectionHeader(dateHeader, items.size)
                         }
                         itemsIndexed(items, key = { _, item -> item.orderNo }) { _, item ->
-                            val isExpanded = expandedIndex == orders.indexOf(item)
+                            val isExpanded = expandedOrderNo == item.orderNo
                             OrderCard(
                                 item = item,
                                 dateFormat = dateFormat,
                                 isExpanded = isExpanded,
-                                onClick = { expandedIndex = if (isExpanded) -1 else orders.indexOf(item) },
+                                onClick = { expandedOrderNo = if (isExpanded) null else item.orderNo },
                             )
                         }
                     }

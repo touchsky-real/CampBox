@@ -2,6 +2,7 @@ package com.inonvation.campbox.ui.qzxy.screen
 
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -33,23 +33,33 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.inonvation.campbox.ui.AppViewModel
 import com.inonvation.campbox.ui.qzxy.QzxyUiState
+import com.inonvation.campbox.ui.theme.CardShapes
+import com.inonvation.campbox.ui.theme.ComponentHeights
 import com.inonvation.campbox.ui.theme.Spacings
 
 /** 趣智独立账号登录：默认短信验证码，可切换密码登录。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QzxyLoginSheet(qzxy: QzxyUiState, vm: AppViewModel) {
+    val focusManager = LocalFocusManager.current
     val busy = qzxy.loggingIn || qzxy.sendingSms
     val currentBusy by rememberUpdatedState(busy)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { !currentBusy })
-    ModalBottomSheet(onDismissRequest = { vm.qzxyDismissLogin() }, sheetState = sheetState) {
+    ModalBottomSheet(
+        onDismissRequest = { vm.qzxyDismissLogin() },
+        sheetState = sheetState,
+        shape = CardShapes.sheetCorner,
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -79,10 +89,10 @@ fun QzxyLoginSheet(qzxy: QzxyUiState, vm: AppViewModel) {
                 onValueChange = { vm.qzxyUpdatePhone(it) },
                 label = { Text("手机号") },
                 enabled = !busy,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
+                shape = CardShapes.inputCorner,
             )
             Spacer(Modifier.height(Spacings.md))
             if (qzxy.smsLogin) {
@@ -94,13 +104,19 @@ fun QzxyLoginSheet(qzxy: QzxyUiState, vm: AppViewModel) {
                         label = { Text("6 位验证码") },
                         enabled = !busy,
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = {
+                            focusManager.clearFocus()
+                            if (!busy) vm.qzxyLogin()
+                        }),
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = CardShapes.inputCorner,
                     )
                     OutlinedButton(
                         onClick = { vm.qzxySendLoginSms() },
                         enabled = !busy && qzxy.smsSecondsLeft == 0 && qzxy.phone.length == 11,
+                        modifier = Modifier.height(ComponentHeights.button),
+                        shape = CardShapes.buttonCorner,
                     ) {
                         Text(when {
                             qzxy.sendingSms -> "发送中…"
@@ -115,10 +131,14 @@ fun QzxyLoginSheet(qzxy: QzxyUiState, vm: AppViewModel) {
                     onValueChange = { vm.qzxyUpdatePassword(it) },
                     label = { Text("密码") },
                     enabled = !busy,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = {
+                        focusManager.clearFocus()
+                        if (!busy) vm.qzxyLogin()
+                    }),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = CardShapes.inputCorner,
                     visualTransformation = if (qzxy.passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         IconButton(onClick = { vm.qzxyTogglePasswordVisible() }) {
@@ -137,12 +157,15 @@ fun QzxyLoginSheet(qzxy: QzxyUiState, vm: AppViewModel) {
             Spacer(Modifier.height(Spacings.lg))
 
             Button(
-                onClick = { vm.qzxyLogin() },
+                onClick = {
+                    focusManager.clearFocus()
+                    vm.qzxyLogin()
+                },
                 enabled = !busy,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(10.dp),
+                    .height(ComponentHeights.button),
+                shape = CardShapes.buttonCorner,
             ) {
                 if (qzxy.loggingIn) {
                     CircularProgressIndicator(

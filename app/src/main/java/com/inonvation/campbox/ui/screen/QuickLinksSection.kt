@@ -149,10 +149,15 @@ private fun SortableQuickLinkCard(
             ),
         shape = CardShapes.smallCardCorner,
         colors = CardDefaults.cardColors(
-            containerColor = if (hasLink) MaterialTheme.colorScheme.surface
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            containerColor = if (hasLink) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (hasLink) 1.dp else 0.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            width = 1.dp,
+            color = if (hasLink) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(
@@ -163,11 +168,11 @@ private fun SortableQuickLinkCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(32.dp)
                         .clip(CircleShape)
                         .background(
                             if (hasLink) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
+                            else MaterialTheme.colorScheme.outline.copy(alpha = 0.14f)
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -185,19 +190,19 @@ private fun SortableQuickLinkCard(
                             Image(
                                 bitmap = iconBitmap,
                                 contentDescription = name,
-                                modifier = Modifier.size(28.dp).clip(CircleShape),
+                                modifier = Modifier.size(32.dp).clip(CircleShape),
                                 contentScale = ContentScale.Crop,
                             )
                         } else {
-                            Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                     } else if (hasLink) {
-                        Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                     } else {
-                        Icon(Icons.Outlined.Add, contentDescription = "添加", modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.outline)
+                        Icon(Icons.Outlined.Add, contentDescription = "添加", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.outline)
                     }
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
                     text = if (hasLink) name.ifBlank { "快捷方式" } else "添加",
                     style = MaterialTheme.typography.labelSmall,
@@ -255,7 +260,8 @@ internal fun QuickLinksSection(
             modifier = Modifier.fillMaxWidth(),
             shape = CardShapes.cardCorner,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            border = com.inonvation.campbox.ui.theme.cardBorder(),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         ) {
         Column(modifier = Modifier.padding(Spacings.md)) {
             val isSorting = remember { mutableStateOf(false) }

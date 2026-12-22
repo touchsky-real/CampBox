@@ -35,9 +35,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Devices
@@ -80,11 +83,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -108,8 +114,10 @@ import com.inonvation.campbox.ui.qzxy.screen.QzxyDeviceDialogs
 import com.inonvation.campbox.ui.qzxy.screen.QzxyAccountSheet
 import com.inonvation.campbox.ui.qzxy.screen.QzxyLoginSheet
 import com.inonvation.campbox.ui.qzxy.screen.QzxyLogoutConfirmDialog
+import com.inonvation.campbox.ui.theme.cardBorder
 import com.inonvation.campbox.ui.theme.extraColors
 import com.inonvation.campbox.ui.theme.CardShapes
+import com.inonvation.campbox.ui.theme.ComponentHeights
 import com.inonvation.campbox.ui.theme.Spacings
 
 /**
@@ -136,7 +144,8 @@ fun SimpleScreen(state: AppUiState, vm: AppViewModel, onPickIcon: ((Int) -> Unit
     }
 
     val pullRefreshState = rememberPullToRefreshState()
-    val isRefreshing = state.loadingBalance || state.loadingDevices || state.qzxy.loadingWallet
+    val rawRefreshing = state.loadingBalance || state.loadingDevices || state.qzxy.loadingWallet
+    val isRefreshing = rememberMinRefreshDuration(rawRefreshing)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -147,25 +156,59 @@ fun SimpleScreen(state: AppUiState, vm: AppViewModel, onPickIcon: ((Int) -> Unit
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.background)
                     .padding(WindowInsets.statusBars.asPaddingValues())
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                    .padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("CampBox", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    "CampBox",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        state.balance?.pointsText ?: "-",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                            .then(
+                                if (state.hasToken) {
+                                    Modifier.clickable {
+                                        if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        vm.showWaterStats()
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        Text(
+                            state.balance?.pointsText ?: "-",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            "分",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                            modifier = Modifier.padding(bottom = 1.dp),
+                        )
+                    }
                     Spacer(Modifier.width(4.dp))
-                    Text(
-                        "分",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    IconButton(onClick = { vm.showSettings() }) {
-                        Icon(Icons.Outlined.Settings, contentDescription = "设置")
+                    IconButton(onClick = {
+                        if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        vm.showSettings()
+                    }) {
+                        Icon(
+                            Icons.Outlined.Settings,
+                            contentDescription = "设置",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -284,6 +327,7 @@ fun SimpleScreen(state: AppUiState, vm: AppViewModel, onPickIcon: ((Int) -> Unit
     state.waterScanError?.let { message ->
         AlertDialog(
             onDismissRequest = vm::dismissWaterScanError,
+            shape = CardShapes.dialogCorner,
             title = { Text("扫码识别失败") },
             text = { Text(message) },
             confirmButton = { TextButton(onClick = vm::dismissWaterScanError) { Text("知道了") } },
@@ -293,6 +337,7 @@ fun SimpleScreen(state: AppUiState, vm: AppViewModel, onPickIcon: ((Int) -> Unit
     state.scannedWaterDevice?.let { device ->
         AlertDialog(
             onDismissRequest = vm::dismissScannedWaterDevice,
+            shape = CardShapes.dialogCorner,
             title = { Text("识别到饮水机") },
             text = { Text("${device.goodsName}\n\n选择后，点首页「开水」即可使用。") },
             confirmButton = {
@@ -332,6 +377,7 @@ fun SimpleScreen(state: AppUiState, vm: AppViewModel, onPickIcon: ((Int) -> Unit
     if (successResult != null && showWaterDetail) {
         AlertDialog(
             onDismissRequest = { showWaterDetail = false },
+            shape = CardShapes.dialogCorner,
             title = { Text(if (successResult.usageConfirmed) "使用已结束" else "状态待确认", fontWeight = FontWeight.SemiBold) },
             text = {
                 Column {
@@ -382,6 +428,7 @@ fun SimpleScreen(state: AppUiState, vm: AppViewModel, onPickIcon: ((Int) -> Unit
     if (failedState != null && showWaterDetail) {
         AlertDialog(
             onDismissRequest = { showWaterDetail = false },
+            shape = CardShapes.dialogCorner,
             title = { Text("开水失败", fontWeight = FontWeight.SemiBold) },
             text = {
                 Column {
@@ -406,6 +453,7 @@ fun SimpleScreen(state: AppUiState, vm: AppViewModel, onPickIcon: ((Int) -> Unit
     if (showWaterHelp) {
         AlertDialog(
             onDismissRequest = { showWaterHelp = false },
+            shape = CardShapes.dialogCorner,
             title = { Text("开水使用说明", fontWeight = FontWeight.SemiBold) },
             text = {
                 Column {
@@ -429,7 +477,7 @@ fun SimpleScreen(state: AppUiState, vm: AppViewModel, onPickIcon: ((Int) -> Unit
     }
 }
 
-/** 顶栏下的一条账户状态行：本机累计花费 + 累计开水 + 签到按钮 */
+/** 顶栏下的一条账户状态行：本机累计花费 + 累计开水（点击看图表统计）+ 签到按钮 */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AccountStripRow(state: AppUiState, vm: AppViewModel, haptic: HapticFeedback) {
@@ -439,31 +487,53 @@ private fun AccountStripRow(state: AppUiState, vm: AppViewModel, haptic: HapticF
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                "累计花费 ¥${state.totalWaterSpending} · 开水 ${state.totalWaterCount} 次",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Row(
                 modifier = Modifier
                     .weight(1f)
-                    // 长按查看本机接水统计（图表）
-                    .combinedClickable(onClick = {}, onLongClick = {
-                        if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        vm.showWaterStats()
-                    }),
-            )
+                    .clip(RoundedCornerShape(8.dp))
+                    // 单击或长按均可打开本机接水统计图表，右侧小箭头提示可点击
+                    .combinedClickable(
+                        onClick = {
+                            if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            vm.showWaterStats()
+                        },
+                        onLongClick = {
+                            if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            vm.showWaterStats()
+                        },
+                    )
+                    .padding(vertical = 8.dp, horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "累计花费 ¥${state.totalWaterSpending} · 开水 ${state.totalWaterCount} 次",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(2.dp))
+                Icon(
+                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    contentDescription = "查看接水统计",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier.size(15.dp),
+                )
+            }
+            Spacer(Modifier.width(Spacings.sm))
             Button(
                 onClick = {
                     if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     vm.signInNow()
                 },
                 enabled = !state.signInDoneToday && !state.signingIn,
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(10.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                modifier = Modifier.height(40.dp),
+                modifier = Modifier.height(38.dp),
                 colors = if (state.signInDoneToday) {
                     ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        containerColor = MaterialTheme.extraColors.successContainer,
+                        contentColor = MaterialTheme.extraColors.onSuccessContainer,
+                        disabledContainerColor = MaterialTheme.extraColors.successContainer,
+                        disabledContentColor = MaterialTheme.extraColors.onSuccessContainer,
                     )
                 } else {
                     ButtonDefaults.buttonColors()
@@ -518,7 +588,8 @@ private fun WaterCard(
         modifier = Modifier.fillMaxWidth(),
         shape = CardShapes.cardCorner,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = cardBorder(highlighted = phase == WaterPhase.Busy),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(modifier = Modifier.padding(Spacings.lg)) {
             // 设备选择和说明分别点击，使用过程中仍可查看说明。
@@ -530,14 +601,14 @@ private fun WaterCard(
                             if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onPickDevice()
                         }
-                        .padding(vertical = 2.dp),
+                        .padding(vertical = 4.dp, horizontal = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(deviceName, style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     if (state.devices.isNotEmpty()) {
                         Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "选择设备",
-                            modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            modifier = Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 if (state.devices.isEmpty()) {
@@ -574,20 +645,28 @@ private fun WaterCard(
                     Column(modifier = Modifier.padding(top = Spacings.md)) {
                         when (p) {
                             WaterPhase.Idle -> Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .toggleable(
+                                        value = state.usePointsForUnlock,
+                                        role = Role.Switch,
+                                        onValueChange = {
+                                            if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            vm.toggleUsePointsForUnlock()
+                                        },
+                                    )
+                                    .padding(vertical = 2.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(modifier = Modifier.weight(1f).padding(end = Spacings.md)) {
                                     Text("使用积分抵扣", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                                     Text("开启后开水优先用积分抵扣", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Switch(
                                     checked = state.usePointsForUnlock,
-                                    onCheckedChange = {
-                                        if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        vm.toggleUsePointsForUnlock()
-                                    },
+                                    onCheckedChange = null,
                                     colors = SwitchDefaults.colors(
                                         checkedTrackColor = MaterialTheme.colorScheme.primary,
                                         uncheckedTrackColor = MaterialTheme.colorScheme.surface,
@@ -646,12 +725,16 @@ private fun WaterCard(
                                     Spacer(Modifier.height(4.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(successSubtitle(r), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Spacer(Modifier.width(6.dp))
+                                        Spacer(Modifier.width(4.dp))
                                         Text(
                                             "订单详情 ›",
                                             style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Medium,
                                             color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.clickable { onShowDetail() },
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .clickable { onShowDetail() }
+                                                .padding(horizontal = 6.dp, vertical = 4.dp),
                                         )
                                     }
                                 }
@@ -676,12 +759,16 @@ private fun WaterCard(
                                     )
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(successSubtitle(result), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Spacer(Modifier.width(6.dp))
+                                        Spacer(Modifier.width(4.dp))
                                         Text(
                                             "订单详情 ›",
                                             style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Medium,
                                             color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.clickable { onShowDetail() },
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .clickable { onShowDetail() }
+                                                .padding(horizontal = 6.dp, vertical = 4.dp),
                                         )
                                     }
                                 }
@@ -701,8 +788,12 @@ private fun WaterCard(
                                         Text(
                                             "查看详情 ›",
                                             style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Medium,
                                             color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.clickable { onShowDetail() },
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .clickable { onShowDetail() }
+                                                .padding(horizontal = 6.dp, vertical = 4.dp),
                                         )
                                     }
                                 }
@@ -720,7 +811,7 @@ private fun WaterCard(
                         enabled = !state.unlocking,
                         loading = state.waterScanLoading,
                         onCode = { vm.resolveWaterCode(it) },
-                        modifier = Modifier.weight(1f).height(44.dp),
+                        modifier = Modifier.weight(1f).height(ComponentHeights.button),
                     )
                     Button(
                         onClick = {
@@ -729,8 +820,8 @@ private fun WaterCard(
                             if (device != null) vm.unlock(device)
                         },
                         enabled = selectedDevice != null && !state.unlocking && !state.waterScanLoading,
-                        modifier = Modifier.weight(1f).height(44.dp),
-                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f).height(ComponentHeights.button),
+                        shape = CardShapes.buttonCorner,
                     ) {
                         Text("开水", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     }
@@ -738,8 +829,8 @@ private fun WaterCard(
                 WaterPhase.Busy -> Button(
                     onClick = {},
                     enabled = false,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().height(ComponentHeights.button),
+                    shape = CardShapes.buttonCorner,
                 ) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(16.dp),
@@ -751,8 +842,8 @@ private fun WaterCard(
                 }
                 WaterPhase.Success, WaterPhase.Pending -> OutlinedButton(
                     onClick = { vm.dismissUnlockFlow() },
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().height(ComponentHeights.button),
+                    shape = CardShapes.buttonCorner,
                 ) {
                     Text(if (phase == WaterPhase.Pending) "知道了" else "完成")
                 }
@@ -764,16 +855,16 @@ private fun WaterCard(
                             if (device != null) vm.unlock(device)
                         },
                         enabled = selectedDevice != null,
-                        modifier = Modifier.weight(1f).height(44.dp),
-                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f).height(ComponentHeights.button),
+                        shape = CardShapes.buttonCorner,
                     ) {
                         Text("重试", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.width(Spacings.sm))
                     OutlinedButton(
                         onClick = { vm.dismissUnlockFlow() },
-                        modifier = Modifier.height(44.dp),
-                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.height(ComponentHeights.button),
+                        shape = CardShapes.buttonCorner,
                     ) {
                         Text("关闭")
                     }
@@ -794,7 +885,11 @@ private fun WaterDeviceSheet(
     haptic: HapticFeedback,
     context: android.content.Context,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = CardShapes.sheetCorner,
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -827,15 +922,22 @@ private fun WaterDeviceSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                            else Color.Transparent,
+                        )
                         .combinedClickable(
-                            onClick = { onSelectDevice(device) },
+                            onClick = {
+                                if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onSelectDevice(device)
+                            },
                             onLongClick = {
                                 if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 pinDeviceShortcut(context, device)
                             },
                         )
-                        .padding(vertical = 10.dp, horizontal = 4.dp),
+                        .padding(vertical = 8.dp, horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
@@ -911,11 +1013,33 @@ private fun DetailRow(label: String, value: String) {
 @Composable
 private fun CampusNetCard(state: AppUiState, vm: AppViewModel, haptic: HapticFeedback) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     var showConnectionInfo by rememberSaveable { mutableStateOf(false) }
+    var showClearConfirm by rememberSaveable { mutableStateOf(false) }
+
+    if (showClearConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirm = false },
+            shape = CardShapes.dialogCorner,
+            title = { Text("清除校园网账号", fontWeight = FontWeight.SemiBold) },
+            text = { Text("确定清除已保存在本机的校园网学号与密码吗？") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showClearConfirm = false
+                    if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    vm.clearCampusCredentials()
+                }) { Text("清除", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirm = false }) { Text("取消") }
+            },
+        )
+    }
 
     if (showConnectionInfo) {
         AlertDialog(
             onDismissRequest = { showConnectionInfo = false },
+            shape = CardShapes.dialogCorner,
             title = { Text("校园网连接说明") },
             text = {
                 Column(
@@ -954,9 +1078,10 @@ private fun CampusNetCard(state: AppUiState, vm: AppViewModel, haptic: HapticFee
         modifier = Modifier.fillMaxWidth(),
         shape = CardShapes.cardCorner,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = cardBorder(highlighted = state.campusLoggingIn),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(modifier = Modifier.padding(Spacings.lg)) {
+        Column(modifier = Modifier.padding(Spacings.lg).animateContentSize()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1018,6 +1143,7 @@ private fun CampusNetCard(state: AppUiState, vm: AppViewModel, haptic: HapticFee
                 onValueChange = { vm.updateCampusUsername(it) },
                 label = { Text("学号 / 上网账号") },
                 singleLine = true,
+                shape = CardShapes.inputCorner,
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next
@@ -1029,11 +1155,20 @@ private fun CampusNetCard(state: AppUiState, vm: AppViewModel, haptic: HapticFee
                 onValueChange = { vm.updateCampusPassword(it) },
                 label = { Text("上网密码") },
                 singleLine = true,
+                shape = CardShapes.inputCorner,
                 modifier = Modifier.fillMaxWidth(),
                 visualTransformation = if (state.campusPasswordVisible) VisualTransformation.None
                 else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Password, imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        focusManager.clearFocus()
+                        if (!state.campusLoggingIn && state.campusUsername.isNotBlank() && state.campusPassword.isNotBlank()) {
+                            vm.campusNetLogin()
+                        }
+                    }
                 ),
                 trailingIcon = {
                     IconButton(onClick = { vm.toggleCampusPasswordVisible() }) {
@@ -1059,13 +1194,14 @@ private fun CampusNetCard(state: AppUiState, vm: AppViewModel, haptic: HapticFee
             // 避免四个按钮挤一行时主按钮被压成方块（大字体/小屏尤其明显）
             Button(
                 onClick = {
+                    focusManager.clearFocus()
                     if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     vm.campusNetLogin()
                 },
                 enabled = !state.campusLoggingIn &&
                     state.campusUsername.isNotBlank() && state.campusPassword.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().height(44.dp),
-                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().height(ComponentHeights.button),
+                shape = CardShapes.buttonCorner,
             ) {
                 Text(
                     if (state.campusLoggingIn) "认证中..." else "连接",
@@ -1081,26 +1217,23 @@ private fun CampusNetCard(state: AppUiState, vm: AppViewModel, haptic: HapticFee
                 OutlinedButton(
                     onClick = { openWifiSettings(context) },
                     enabled = !state.campusLoggingIn,
-                    modifier = Modifier.weight(1f).height(44.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f).height(ComponentHeights.button),
+                    shape = CardShapes.buttonCorner,
                     contentPadding = PaddingValues(horizontal = 12.dp),
                 ) { Text("Wi-Fi", style = MaterialTheme.typography.labelLarge) }
                 OutlinedButton(
                     onClick = vm::openCampusPortal,
                     // 自动认证卡住时网页登录是唯一兜底出路，保持可点
                     enabled = true,
-                    modifier = Modifier.weight(1f).height(44.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f).height(ComponentHeights.button),
+                    shape = CardShapes.buttonCorner,
                     contentPadding = PaddingValues(horizontal = 12.dp),
                 ) { Text("网页登录", style = MaterialTheme.typography.labelLarge) }
                 if (state.campusHasSaved) {
                     OutlinedButton(
-                        onClick = {
-                            if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            vm.clearCampusCredentials()
-                        },
-                        modifier = Modifier.weight(1f).height(44.dp),
-                        shape = RoundedCornerShape(10.dp),
+                        onClick = { showClearConfirm = true },
+                        modifier = Modifier.weight(1f).height(ComponentHeights.button),
+                        shape = CardShapes.buttonCorner,
                         contentPadding = PaddingValues(horizontal = 12.dp),
                     ) { Text("清除", style = MaterialTheme.typography.labelLarge) }
                 }
@@ -1112,7 +1245,7 @@ private fun CampusNetCard(state: AppUiState, vm: AppViewModel, haptic: HapticFee
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                         .padding(10.dp),
                 ) {

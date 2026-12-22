@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import com.google.zxing.client.android.Intents
+import com.inonvation.campbox.ui.theme.CardShapes
 import com.journeyapps.barcodescanner.CaptureActivity
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -65,6 +66,7 @@ internal fun WaterScanButton(
     OutlinedButton(
         enabled = enabled && !loading,
         modifier = modifier,
+        shape = com.inonvation.campbox.ui.theme.CardShapes.buttonCorner,
         onClick = {
             permissionDenied = false
             when {
@@ -80,6 +82,7 @@ internal fun WaterScanButton(
     error?.let { message ->
         AlertDialog(
             onDismissRequest = { error = null },
+            shape = CardShapes.dialogCorner,
             title = { Text("扫码喝水") },
             text = { Text(message) },
             confirmButton = { TextButton(onClick = { error = null }) { Text("知道了") } },

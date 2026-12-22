@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Devices
@@ -51,10 +54,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.inonvation.campbox.data.qzxy.QzxyNearbyDevice
@@ -62,9 +68,11 @@ import com.inonvation.campbox.ui.AppUiState
 import com.inonvation.campbox.ui.AppViewModel
 import com.inonvation.campbox.ui.qzxy.QzxyShowerState
 import com.inonvation.campbox.ui.qzxy.QzxyUiState
-import com.inonvation.campbox.ui.theme.extraColors
 import com.inonvation.campbox.ui.theme.CardShapes
+import com.inonvation.campbox.ui.theme.ComponentHeights
 import com.inonvation.campbox.ui.theme.Spacings
+import com.inonvation.campbox.ui.theme.cardBorder
+import com.inonvation.campbox.ui.theme.extraColors
 
 /** 洗澡卡的所有展示阶段，对应状态区与按钮行的内容切换 */
 private enum class ShowerPhase { Guest, Unbound, Bound, Starting, Stopping, Running, Settle, Failed }
@@ -114,16 +122,18 @@ fun QzxyShowerSection(state: AppUiState, vm: AppViewModel, haptic: HapticFeedbac
             is QzxyShowerState.Failed -> ShowerPhase.Failed
         }
     }
+    val inProgress = phase == ShowerPhase.Running || phase == ShowerPhase.Starting || phase == ShowerPhase.Stopping
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = CardShapes.cardCorner,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = cardBorder(highlighted = inProgress),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(modifier = Modifier.padding(Spacings.lg)) {
             // ── 行1 设备行 ──
-            QzxyDeviceHeaderRow(q = q, phase = phase, vm = vm)
+            QzxyDeviceHeaderRow(q = q, phase = phase, vm = vm, haptic = haptic, hapticEnabled = state.hapticEnabled)
 
             // ── 行2 状态区（原地切换，带过渡动画） ──
             Column(modifier = Modifier.fillMaxWidth().animateContentSize()) {
@@ -158,8 +168,8 @@ fun QzxyShowerSection(state: AppUiState, vm: AppViewModel, haptic: HapticFeedbac
                         if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         vm.qzxyShowLogin()
                     },
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().height(ComponentHeights.button),
+                    shape = CardShapes.buttonCorner,
                 ) {
                     Text("连接趣智校园", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 }
@@ -171,8 +181,8 @@ fun QzxyShowerSection(state: AppUiState, vm: AppViewModel, haptic: HapticFeedbac
                                 requestBleThen { vm.qzxyStartScan() }
                             }
                         },
-                        modifier = Modifier.weight(1f).height(44.dp),
-                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f).height(ComponentHeights.button),
+                        shape = CardShapes.buttonCorner,
                     ) {
                         if (q.scanning) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
@@ -183,8 +193,8 @@ fun QzxyShowerSection(state: AppUiState, vm: AppViewModel, haptic: HapticFeedbac
                     Spacer(Modifier.width(Spacings.sm))
                     OutlinedButton(
                         onClick = { vm.qzxyShowManualMacDialog() },
-                        modifier = Modifier.height(44.dp),
-                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.height(ComponentHeights.button),
+                        shape = CardShapes.buttonCorner,
                     ) {
                         Text("手输 MAC")
                     }
@@ -200,24 +210,24 @@ fun QzxyShowerSection(state: AppUiState, vm: AppViewModel, haptic: HapticFeedbac
                         }
                     },
                     enabled = qzxySnAvailable(q),
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().height(ComponentHeights.button),
+                    shape = CardShapes.buttonCorner,
                 ) {
                     Text("开始洗澡", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 }
                 ShowerPhase.Starting -> Button(
                     onClick = {},
                     enabled = false,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().height(ComponentHeights.button),
+                    shape = CardShapes.buttonCorner,
                 ) {
                     Text("开启中…", style = MaterialTheme.typography.titleSmall)
                 }
                 ShowerPhase.Stopping -> Button(
                     onClick = {},
                     enabled = false,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().height(ComponentHeights.button),
+                    shape = CardShapes.buttonCorner,
                 ) {
                     Text("结束中…", style = MaterialTheme.typography.titleSmall)
                 }
@@ -226,8 +236,9 @@ fun QzxyShowerSection(state: AppUiState, vm: AppViewModel, haptic: HapticFeedbac
                         if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         vm.qzxyStopShower()
                     },
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().height(ComponentHeights.button),
+                    shape = CardShapes.buttonCorner,
+                    border = BorderStroke(1.dp, MaterialTheme.extraColors.stop.copy(alpha = 0.6f)),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.extraColors.stop,
                     ),
@@ -239,8 +250,8 @@ fun QzxyShowerSection(state: AppUiState, vm: AppViewModel, haptic: HapticFeedbac
                         if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         vm.qzxyDismissShowerFlow()
                     },
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().height(ComponentHeights.button),
+                    shape = CardShapes.buttonCorner,
                 ) {
                     Text("完成")
                 }
@@ -258,8 +269,8 @@ fun QzxyShowerSection(state: AppUiState, vm: AppViewModel, haptic: HapticFeedbac
                                     vm.qzxyStartShower()
                                 }
                             },
-                            modifier = Modifier.weight(1f).height(44.dp),
-                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f).height(ComponentHeights.button),
+                            shape = CardShapes.buttonCorner,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.extraColors.stop,
                                 contentColor = MaterialTheme.extraColors.onStop,
@@ -274,8 +285,8 @@ fun QzxyShowerSection(state: AppUiState, vm: AppViewModel, haptic: HapticFeedbac
                         Spacer(Modifier.width(Spacings.sm))
                         OutlinedButton(
                             onClick = { vm.qzxyDismissShowerFlow() },
-                            modifier = Modifier.height(44.dp),
-                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.height(ComponentHeights.button),
+                            shape = CardShapes.buttonCorner,
                         ) {
                             Text("关闭")
                         }
@@ -318,7 +329,13 @@ fun QzxyDeviceDialogs(state: AppUiState, vm: AppViewModel, haptic: HapticFeedbac
 
 /** 行1 设备行：绑定后点设备名弹出换设备弹层 */
 @Composable
-private fun QzxyDeviceHeaderRow(q: QzxyUiState, phase: ShowerPhase, vm: AppViewModel) {
+private fun QzxyDeviceHeaderRow(
+    q: QzxyUiState,
+    phase: ShowerPhase,
+    vm: AppViewModel,
+    haptic: HapticFeedback,
+    hapticEnabled: Boolean,
+) {
     val title = when (phase) {
         ShowerPhase.Guest -> "淋浴 · 趣智校园"
         ShowerPhase.Unbound -> "未绑定设备"
@@ -329,8 +346,17 @@ private fun QzxyDeviceHeaderRow(q: QzxyUiState, phase: ShowerPhase, vm: AppViewM
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
-            .then(if (changeable) Modifier.clickable { vm.qzxySetDevicePicker(true) } else Modifier)
-            .padding(vertical = 2.dp),
+            .then(
+                if (changeable) {
+                    Modifier.clickable {
+                        if (hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        vm.qzxySetDevicePicker(true)
+                    }
+                } else {
+                    Modifier
+                }
+            )
+            .padding(vertical = 4.dp, horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
@@ -458,6 +484,7 @@ private fun QzxyRunningInfo(q: QzxyUiState) {
             formatClock(q.elapsedSeconds),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
             color = MaterialTheme.extraColors.success,
         )
         val sub = buildString {
@@ -481,6 +508,7 @@ private fun QzxySettleInfo(q: QzxyUiState) {
             result.consumeMoneyText,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
             color = MaterialTheme.colorScheme.primary,
         )
         val line = buildString {
@@ -510,8 +538,12 @@ private fun QzxyFailedInfo(q: QzxyUiState, onDetail: () -> Unit) {
             Text(
                 "查看详情 ›",
                 style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clickable { onDetail() },
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable { onDetail() }
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
             )
         }
     }
@@ -528,7 +560,11 @@ private fun QzxyDeviceSheet(
     requestBle: (() -> Unit) -> Unit,
     context: Context,
 ) {
-    ModalBottomSheet(onDismissRequest = { vm.qzxySetDevicePicker(false) }) {
+    ModalBottomSheet(
+        onDismissRequest = { vm.qzxySetDevicePicker(false) },
+        shape = CardShapes.sheetCorner,
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -553,8 +589,8 @@ private fun QzxyDeviceSheet(
                             requestBle { vm.qzxyStartScan() }
                         }
                     },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f).height(ComponentHeights.button),
+                    shape = CardShapes.buttonCorner,
                 ) {
                     if (q.scanning) {
                         CircularProgressIndicator(
@@ -569,7 +605,8 @@ private fun QzxyDeviceSheet(
                 Spacer(Modifier.width(Spacings.sm))
                 OutlinedButton(
                     onClick = { vm.qzxyShowManualMacDialog() },
-                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.height(ComponentHeights.button),
+                    shape = CardShapes.buttonCorner,
                 ) {
                     Text("手输 MAC")
                 }
@@ -588,6 +625,7 @@ private fun QzxyDeviceSheet(
                     querying = q.queryingMac == device.mac,
                     selected = q.selectedDevice?.macAddress == device.mac,
                     onClick = {
+                        if (hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         vm.qzxySelectDevice(device)
                     },
                 )
@@ -608,8 +646,13 @@ private fun QzxyDeviceRow(device: QzxyNearbyDevice, querying: Boolean, selected:
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                else Color.Transparent,
+            )
             .clickable(onClick = onClick)
-            .padding(vertical = 8.dp, horizontal = 4.dp),
+            .padding(vertical = 10.dp, horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -619,7 +662,11 @@ private fun QzxyDeviceRow(device: QzxyNearbyDevice, querying: Boolean, selected:
         )
         Spacer(Modifier.width(Spacings.sm))
         Column(modifier = Modifier.weight(1f)) {
-            Text(device.displayName, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                device.displayName,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            )
             val subtitle = buildString {
                 append(device.signalText)
                 append(" · ")
@@ -648,6 +695,7 @@ private fun QzxyDeviceRow(device: QzxyNearbyDevice, querying: Boolean, selected:
 fun QzxyLogoutConfirmDialog(qzxy: QzxyUiState, vm: AppViewModel) {
     AlertDialog(
         onDismissRequest = { vm.qzxyDismissLogoutConfirm() },
+        shape = CardShapes.dialogCorner,
         title = { Text("确认退出趣智登录", fontWeight = FontWeight.SemiBold) },
         text = {
             Column {
@@ -682,6 +730,7 @@ private fun QzxyErrorDetailDialog(q: QzxyUiState, onDismiss: () -> Unit) {
     val bluetoothDevice = q.selectedDevice?.communicationTypeId == 0
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = CardShapes.dialogCorner,
         title = { Text("失败详情", fontWeight = FontWeight.SemiBold) },
         text = {
             Column {
@@ -727,6 +776,7 @@ private fun QzxyErrorDetailDialog(q: QzxyUiState, onDismiss: () -> Unit) {
 private fun QzxyManualMacDialog(qzxy: QzxyUiState, vm: AppViewModel) {
     AlertDialog(
         onDismissRequest = { vm.qzxyDismissManualMacDialog() },
+        shape = CardShapes.dialogCorner,
         title = { Text("手输 MAC 地址", fontWeight = FontWeight.SemiBold) },
         text = {
             Column {
@@ -740,7 +790,10 @@ private fun QzxyManualMacDialog(qzxy: QzxyUiState, vm: AppViewModel) {
                     value = qzxy.manualMacInput,
                     onValueChange = { vm.qzxyUpdateManualMac(it) },
                     singleLine = true,
+                    shape = CardShapes.inputCorner,
                     placeholder = { Text("C4:7F:0E:12:34:56") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { vm.qzxySubmitManualMac() }),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

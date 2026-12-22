@@ -5,9 +5,12 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -23,17 +26,29 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.inonvation.campbox.ui.AppViewModel
 import com.inonvation.campbox.ui.qzxy.QzxyAccountPage
 import com.inonvation.campbox.ui.qzxy.QzxyUiState
 import com.inonvation.campbox.ui.qzxy.QzxyUseCodeAction
+import com.inonvation.campbox.ui.theme.CardShapes
+import com.inonvation.campbox.ui.theme.ComponentHeights
 import com.inonvation.campbox.ui.theme.Spacings
+import kotlinx.coroutines.delay
 
 /** 趣智账户信息保持一条状态行，查询不依赖胖乖登录或热水器绑定。 */
 @Composable
@@ -68,11 +83,12 @@ fun QzxyAccountSheet(q: QzxyUiState, vm: AppViewModel) {
     ModalBottomSheet(
         onDismissRequest = vm::qzxyDismissAccount,
         sheetState = sheetState,
+        shape = CardShapes.sheetCorner,
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacings.lg).padding(bottom = Spacings.xl),
+                .padding(horizontal = Spacings.xl).padding(bottom = Spacings.xxl),
             verticalArrangement = Arrangement.spacedBy(Spacings.md),
         ) {
             Text(
@@ -113,17 +129,33 @@ private fun WalletContent(q: QzxyUiState, vm: AppViewModel) {
                     q.wallet?.balanceText ?: "—",
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
         }
     }
-    Button(onClick = { vm.qzxyRefreshWallet() }, enabled = !q.loadingWallet, modifier = Modifier.fillMaxWidth()) {
+    Button(
+        onClick = { vm.qzxyRefreshWallet() },
+        enabled = !q.loadingWallet,
+        modifier = Modifier.fillMaxWidth().height(ComponentHeights.button),
+        shape = CardShapes.buttonCorner,
+    ) {
         Text(if (q.loadingWallet) "查询中…" else if (q.walletError != null) "重新查询" else "刷新余额")
     }
 }
 
 @Composable
 private fun UseCodeContent(q: QzxyUiState, vm: AppViewModel) {
+    val clipboard = LocalClipboardManager.current
+    val haptic = LocalHapticFeedback.current
+    var copiedCode by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(copiedCode) {
+        if (copiedCode != null) {
+            delay(1600)
+            copiedCode = null
+        }
+    }
     val data = q.useCodeData
     val busy = q.useCodeAction != null || q.loadingUseCode
     val phase = when {
@@ -139,9 +171,30 @@ private fun UseCodeContent(q: QzxyUiState, vm: AppViewModel) {
                 QueryPhase.Error -> Text("暂未取得使用码，请重新查询", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 QueryPhase.Empty -> Text(if (busy) "正在确认使用码…" else "请查询使用码")
                 QueryPhase.Ready -> Column(verticalArrangement = Arrangement.spacedBy(Spacings.sm)) {
-                    SelectionContainer {
-                        Text(data?.code ?: "尚未领取使用码", style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.SemiBold)
+                    val code = data?.code
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SelectionContainer {
+                            Text(
+                                code ?: "尚未领取使用码",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFamily = if (code != null) FontFamily.Monospace else null,
+                            )
+                        }
+                        if (code != null) {
+                            Spacer(Modifier.width(Spacings.sm))
+                            TextButton(onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                clipboard.setText(AnnotatedString(code))
+                                copiedCode = code
+                            }) {
+                                Text(if (copiedCode == code) "已复制" else "复制")
+                            }
+                        }
                     }
                     if (data?.code != null) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -177,9 +230,14 @@ private fun UseCodeContent(q: QzxyUiState, vm: AppViewModel) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     if (q.useCodeCandidate != null) {
-        HorizontalDivider()
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         Text("待领取的新码", style = MaterialTheme.typography.titleSmall)
-        Text(q.useCodeCandidate, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            q.useCodeCandidate,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = FontFamily.Monospace,
+        )
         Text(
             if (q.useCodeSecondsLeft > 0) "请在 ${q.useCodeSecondsLeft / 60}分${q.useCodeSecondsLeft % 60}秒内领取，领取后替换原码"
             else "候选码已过期，请换一个",
@@ -190,10 +248,18 @@ private fun UseCodeContent(q: QzxyUiState, vm: AppViewModel) {
             Text("今日还能换 $it 次", style = MaterialTheme.typography.bodySmall)
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacings.sm)) {
-            OutlinedButton(onClick = vm::qzxyGenerateUseCode,
-                enabled = !busy && q.useCodeRemainingGenerations != 0, modifier = Modifier.weight(1f)) { Text("换一个") }
-            Button(onClick = vm::qzxyClaimUseCode, enabled = !busy && q.useCodeSecondsLeft > 0,
-                modifier = Modifier.weight(1f)) { Text("确定领取") }
+            OutlinedButton(
+                onClick = vm::qzxyGenerateUseCode,
+                enabled = !busy && q.useCodeRemainingGenerations != 0,
+                modifier = Modifier.weight(1f).height(ComponentHeights.button),
+                shape = CardShapes.buttonCorner,
+            ) { Text("换一个") }
+            Button(
+                onClick = vm::qzxyClaimUseCode,
+                enabled = !busy && q.useCodeSecondsLeft > 0,
+                modifier = Modifier.weight(1f).height(ComponentHeights.button),
+                shape = CardShapes.buttonCorner,
+            ) { Text("确定领取") }
         }
         TextButton(onClick = vm::qzxyDiscardUseCodeCandidate, enabled = !busy) { Text("取消领取，保留原码") }
     } else {
@@ -208,12 +274,20 @@ private fun UseCodeContent(q: QzxyUiState, vm: AppViewModel) {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacings.sm)) {
-            OutlinedButton(onClick = { vm.qzxyLoadUseCode() }, enabled = !busy, modifier = Modifier.weight(1f)) {
+            OutlinedButton(
+                onClick = { vm.qzxyLoadUseCode() },
+                enabled = !busy,
+                modifier = Modifier.weight(1f).height(ComponentHeights.button),
+                shape = CardShapes.buttonCorner,
+            ) {
                 Text(if (q.useCodeError != null) "重新查询" else "刷新使用码")
             }
-            Button(onClick = vm::qzxyGenerateUseCode,
+            Button(
+                onClick = vm::qzxyGenerateUseCode,
                 enabled = !busy && data != null && data.canClaim && q.useCodeRemainingGenerations != 0,
-                modifier = Modifier.weight(1f)) {
+                modifier = Modifier.weight(1f).height(ComponentHeights.button),
+                shape = CardShapes.buttonCorner,
+            ) {
                 Text(if (data?.code == null) "领取使用码" else "重新领取")
             }
         }

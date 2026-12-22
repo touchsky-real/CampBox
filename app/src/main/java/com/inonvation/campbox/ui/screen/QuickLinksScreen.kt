@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,11 +45,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.inonvation.campbox.data.DEFAULT_QUICK_LINKS
 import com.inonvation.campbox.data.PRESET_LINK_COUNT
 import com.inonvation.campbox.ui.AppUiState
 import com.inonvation.campbox.ui.AppViewModel
+import com.inonvation.campbox.ui.theme.CardShapes
+import com.inonvation.campbox.ui.theme.ComponentHeights
 import com.inonvation.campbox.ui.theme.Spacings
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.remember
@@ -75,12 +79,13 @@ fun QuickLinksSettingsScreen(state: AppUiState, vm: AppViewModel) {
             onBack = { vm.dismissQuickLinksSettings() },
             hapticEnabled = state.hapticEnabled
         )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
 
         // 内容区域
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 20.dp, vertical = 18.dp)
+                .padding(horizontal = 20.dp, vertical = 14.dp)
         ) {
             item {
                 val configuredCount = state.quickLinks.count { it.url.isNotBlank() }
@@ -114,7 +119,7 @@ fun QuickLinksSettingsScreen(state: AppUiState, vm: AppViewModel) {
                             if (isPreset) {
                                 Spacer(Modifier.width(4.dp))
                                 Surface(
-                                    shape = RoundedCornerShape(4.dp),
+                                    shape = RoundedCornerShape(6.dp),
                                     color = MaterialTheme.colorScheme.primaryContainer,
                                 ) {
                                     Text(
@@ -125,26 +130,29 @@ fun QuickLinksSettingsScreen(state: AppUiState, vm: AppViewModel) {
                                     )
                                 }
                             }
+                            Spacer(Modifier.width(4.dp))
                             Icon(
                                 if (expanded.value) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
                                 contentDescription = if (expanded.value) "收起" else "展开",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
                             )
-                            // 折叠态删除按钮：所有有内容的自定义条目（含被改过的预设槽）
+                            // 折叠态删除按钮：使用 IconButton 扩大触控热区，避免误触展开卡片
                             if (!isPreset && hasContent && !expanded.value) {
-                                Spacer(Modifier.width(8.dp))
-                                Icon(
-                                    Icons.Outlined.Close,
-                                    contentDescription = "删除",
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier
-                                        .size(20.dp)
-                                        .clickable {
-                                            if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            vm.deleteQuickLink(index)
-                                        },
-                                )
+                                IconButton(
+                                    onClick = {
+                                        if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        vm.deleteQuickLink(index)
+                                    },
+                                    modifier = Modifier.size(36.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Close,
+                                        contentDescription = "删除",
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
                         }
 
@@ -158,6 +166,8 @@ fun QuickLinksSettingsScreen(state: AppUiState, vm: AppViewModel) {
                                     label = { Text("名称") },
                                     placeholder = { Text("如：项目文档") },
                                     singleLine = true,
+                                    shape = CardShapes.inputCorner,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 Spacer(Modifier.height(8.dp))
@@ -167,8 +177,9 @@ fun QuickLinksSettingsScreen(state: AppUiState, vm: AppViewModel) {
                                     label = { Text("链接") },
                                     placeholder = { Text("支持 https://、alipay://、intent://...") },
                                     singleLine = true,
+                                    shape = CardShapes.inputCorner,
                                     modifier = Modifier.fillMaxWidth(),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 OutlinedTextField(
@@ -177,6 +188,8 @@ fun QuickLinksSettingsScreen(state: AppUiState, vm: AppViewModel) {
                                     label = { Text("包名（可选）") },
                                     placeholder = { Text("如：com.tencent.mm") },
                                     singleLine = true,
+                                    shape = CardShapes.inputCorner,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 Spacer(Modifier.height(12.dp))
@@ -235,8 +248,8 @@ fun QuickLinksSettingsScreen(state: AppUiState, vm: AppViewModel) {
                             if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             displayCount = (displayCount + 1).coerceAtMost(9)
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth().height(ComponentHeights.button),
+                        shape = CardShapes.buttonCorner,
                     ) {
                         Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))

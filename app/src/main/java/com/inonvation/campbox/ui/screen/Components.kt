@@ -17,11 +17,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -50,12 +53,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -66,7 +70,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.inonvation.campbox.ui.AppUiState
 import com.inonvation.campbox.ui.theme.CardShapes
+import com.inonvation.campbox.ui.theme.ComponentHeights
 import com.inonvation.campbox.ui.theme.Spacings
+import com.inonvation.campbox.ui.theme.cardBorder
 import com.inonvation.campbox.ui.theme.extraColors
 import kotlinx.coroutines.delay
 
@@ -122,39 +128,41 @@ fun SectionLabel(title: String, modifier: Modifier = Modifier, subtitle: String?
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                letterSpacing = 1.5.sp,
+                letterSpacing = 1.2.sp,
             )
             Spacer(Modifier.width(Spacings.sm))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
         }
         if (subtitle != null) {
+            Spacer(Modifier.height(2.dp))
             Text(
                 subtitle,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
             )
         }
     }
 }
 
 /**
- * 通用卡片容器。
- * 默认使用全局 cardCorner、surface 背景和 1.dp 阴影，统一各页面卡片视觉。
+ * 通用卡片容器：白卡 + 细边框、无阴影，统一各页面卡片视觉。
  */
 @Composable
 fun StandardCard(
     modifier: Modifier = Modifier,
     shape: Shape = CardShapes.cardCorner,
-    elevation: Dp = 1.dp,
+    elevation: Dp = 0.dp,
+    highlighted: Boolean = false,
     contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(16.dp),
     onClick: (() -> Unit)? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
-    val cardModifier = if (onClick != null) modifier.fillMaxWidth().clickable(onClick = onClick) else modifier.fillMaxWidth()
+    val cardModifier = if (onClick != null) modifier.fillMaxWidth().clip(shape).clickable(onClick = onClick) else modifier.fillMaxWidth()
     Card(
         modifier = cardModifier,
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = cardBorder(highlighted = highlighted),
         elevation = CardDefaults.cardElevation(defaultElevation = elevation),
     ) {
         Column(
@@ -226,14 +234,16 @@ fun ClickableRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
             .clickable {
                 if (hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()
-            },
+            }
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f).padding(end = Spacings.sm)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
@@ -247,16 +257,16 @@ fun ClickableRow(
             )
         }
         Icon(
-            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             contentDescription = "进入",
-            modifier = Modifier.size(18.dp).rotate(180f),
+            modifier = Modifier.size(18.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
 
 /**
- * 设置页面开关行，标题 + 副标题 + Switch。
+ * 设置页面开关行，标题 + 副标题 + Switch；点击整行即可切换开关。
  */
 @Composable
 fun SettingSwitchRow(
@@ -269,7 +279,18 @@ fun SettingSwitchRow(
     haptic: HapticFeedback = LocalHapticFeedback.current,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = {
+                    if (hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onCheckedChange(it)
+                },
+            )
+            .padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -287,10 +308,7 @@ fun SettingSwitchRow(
         }
         Switch(
             checked = checked,
-            onCheckedChange = {
-                if (hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onCheckedChange(it)
-            },
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedTrackColor = MaterialTheme.colorScheme.primary,
                 // 关闭态去掉默认灰色轨道底，只留描边，更干净
@@ -343,7 +361,7 @@ fun InfoDialog(
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("我知道了") } },
-        shape = RoundedCornerShape(8.dp),
+        shape = CardShapes.dialogCorner,
     )
 }
 
@@ -360,6 +378,7 @@ fun LoginCard(
     onLoginWithToken: () -> Unit,
     haptic: HapticFeedback,
 ) {
+    val focusManager = LocalFocusManager.current
     StandardCard {
         Column {
             Text("登录", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -371,6 +390,7 @@ fun LoginCard(
                 isError = state.phoneError != null,
                 supportingText = state.phoneError?.let { { Text(it) } },
                 singleLine = true,
+                shape = CardShapes.inputCorner,
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next
@@ -383,9 +403,18 @@ fun LoginCard(
                     onValueChange = onUpdateCode,
                     label = { Text("验证码") },
                     singleLine = true,
+                    shape = CardShapes.inputCorner,
                     modifier = Modifier.weight(1f),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Number, imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            focusManager.clearFocus()
+                            if (!state.loggingIn && state.phone.isNotBlank() && state.code.isNotBlank()) {
+                                onLogin()
+                            }
+                        }
                     ),
                 )
                 Spacer(Modifier.width(Spacings.sm))
@@ -395,7 +424,8 @@ fun LoginCard(
                         onSendCode()
                     },
                     enabled = !state.sendingCode && state.phone.isNotBlank(),
-                    shape = RoundedCornerShape(Spacings.sm),
+                    modifier = Modifier.height(ComponentHeights.button),
+                    shape = CardShapes.buttonCorner,
                 ) {
                     Text(if (state.sendingCode) "发送中" else "发送验证码")
                 }
@@ -403,12 +433,13 @@ fun LoginCard(
             Spacer(Modifier.height(Spacings.md))
             Button(
                 onClick = {
+                    focusManager.clearFocus()
                     if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onLogin()
                 },
                 enabled = !state.loggingIn && state.phone.isNotBlank() && state.code.isNotBlank(),
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(Spacings.sm),
+                modifier = Modifier.fillMaxWidth().height(ComponentHeights.button),
+                shape = CardShapes.buttonCorner,
             ) {
                 if (state.loggingIn) {
                     CircularProgressIndicator(
@@ -442,14 +473,13 @@ fun LoginCard(
                     HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
                 }
                 Spacer(Modifier.height(Spacings.md))
-                Spacer(Modifier.height(Spacings.sm))
                 OutlinedButton(
                     onClick = {
                         if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onToggleTokenLogin()
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(Spacings.sm),
+                    modifier = Modifier.fillMaxWidth().height(ComponentHeights.button),
+                    shape = CardShapes.buttonCorner,
                 ) {
                     Text("Token 登录")
                 }
@@ -468,6 +498,7 @@ fun LoginCard(
                         onValueChange = onUpdateTokenLoginInput,
                         label = { Text("Token") },
                         singleLine = true,
+                        shape = CardShapes.inputCorner,
                         modifier = Modifier.fillMaxWidth(),
                         visualTransformation = if (state.tokenLoginVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
@@ -481,16 +512,25 @@ fun LoginCard(
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Password, imeAction = ImeAction.Done
                         ),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                focusManager.clearFocus()
+                                if (!state.tokenLoggingIn && state.tokenLoginInput.isNotBlank()) {
+                                    onLoginWithToken()
+                                }
+                            }
+                        ),
                     )
                     Spacer(Modifier.height(Spacings.md))
                     Button(
                         onClick = {
+                            focusManager.clearFocus()
                             if (state.hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onLoginWithToken()
                         },
                         enabled = !state.tokenLoggingIn && state.tokenLoginInput.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(Spacings.sm),
+                        modifier = Modifier.fillMaxWidth().height(ComponentHeights.button),
+                        shape = CardShapes.buttonCorner,
                     ) {
                         if (state.tokenLoggingIn) {
                             CircularProgressIndicator(
@@ -516,11 +556,15 @@ fun AboutLink(
     onClick: () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 4.dp).clickable { onClick() },
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable { onClick() }
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f).padding(end = Spacings.sm)) {
             Text(
                 title,
                 style = MaterialTheme.typography.bodyMedium,
@@ -529,6 +573,11 @@ fun AboutLink(
             )
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "进入", modifier = Modifier.size(18.dp).rotate(180f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(
+            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            contentDescription = "进入",
+            modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
