@@ -103,6 +103,7 @@ data class AppUiState(
     // ── 设置 ──
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val colorTheme: ColorTheme = ColorTheme.GREEN,
+    val customThemeHue: Float = com.inonvation.campbox.ui.theme.DEFAULT_CUSTOM_HUE,
     val hapticEnabled: Boolean = true,
     val autoSignInEnabled: Boolean = true,
     val autoCampusNetEnabled: Boolean = false,

@@ -121,7 +121,7 @@ class MainActivity : ComponentActivity() {
             val vm: AppViewModel = viewModel(factory = factory)
             // 顶层主题只订阅外观设置，计时、日志等状态由 AppRoot 自己处理。
             val appearance by vm.appearance.collectAsState()
-            val darkTheme = when (appearance.first) {
+            val darkTheme = when (appearance.mode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.DARK -> true
                 ThemeMode.LIGHT -> false
@@ -137,7 +137,8 @@ class MainActivity : ComponentActivity() {
             }
             DeviceControlTheme(
                 darkTheme = darkTheme,
-                colorTheme = appearance.second,
+                colorTheme = appearance.colorTheme,
+                customHue = appearance.customHue,
             ) {
                 // 全局换用强触感实现，绕开系统「触摸时振动」开关
                 val view = LocalView.current
@@ -193,15 +194,15 @@ private fun AppRoot(vm: AppViewModel, pendingShortcut: MutableStateFlow<DeviceSh
             state.deviceInfoDialogText != null || state.showWaterStats || state.qzxy.showLogoutConfirm
     ) {
         when {
-            state.showOrderHistory -> vm.dismissOrderHistory()
-            state.showWaterStats -> vm.dismissWaterStats()
-            state.showLogoutConfirm -> vm.dismissLogoutConfirm()
-            state.showResetDeviceIdConfirm -> vm.dismissResetDeviceIdConfirm()
-            state.showSettings -> vm.dismissSettings()
-            state.showQuickLinksSettings -> vm.dismissQuickLinksSettings()
             state.tokenDialogText != null -> vm.dismissCurrentToken()
             state.deviceInfoDialogText != null -> vm.dismissCurrentDeviceInfo()
+            state.showLogoutConfirm -> vm.dismissLogoutConfirm()
+            state.showResetDeviceIdConfirm -> vm.dismissResetDeviceIdConfirm()
             state.qzxy.showLogoutConfirm -> vm.qzxyDismissLogoutConfirm()
+            state.showOrderHistory -> vm.dismissOrderHistory()
+            state.showWaterStats -> vm.dismissWaterStats()
+            state.showQuickLinksSettings -> vm.dismissQuickLinksSettings()
+            state.showSettings -> vm.dismissSettings()
         }
     }
 
@@ -251,6 +252,7 @@ private fun AppRoot(vm: AppViewModel, pendingShortcut: MutableStateFlow<DeviceSh
     if (state.showLogoutConfirm) {
         AlertDialog(
             onDismissRequest = vm::dismissLogoutConfirm,
+            shape = com.inonvation.campbox.ui.theme.CardShapes.dialogCorner,
             title = { Text("确认退出") },
             text = { Text("退出后将清除本地登录状态与订单记录，确定退出吗？") },
             confirmButton = {
@@ -270,6 +272,7 @@ private fun AppRoot(vm: AppViewModel, pendingShortcut: MutableStateFlow<DeviceSh
     if (state.showResetDeviceIdConfirm) {
         AlertDialog(
             onDismissRequest = vm::dismissResetDeviceIdConfirm,
+            shape = com.inonvation.campbox.ui.theme.CardShapes.dialogCorner,
             title = { Text("重置设备标识") },
             text = { Text("将更换设备标识并退出登录，已保存的账单历史和设置会保留。被限制登录或提示设备异常时可用此功能重试。") },
             confirmButton = {
@@ -354,6 +357,7 @@ private fun UpdateAvailableDialog(
     var neverRemind by remember(info.version, startupUpdateReminder) { mutableStateOf(!startupUpdateReminder) }
     AlertDialog(
         onDismissRequest = { onDismiss(neverRemind) },
+        shape = com.inonvation.campbox.ui.theme.CardShapes.dialogCorner,
         title = { Text("发现新版本 v${info.version}") },
         text = {
             Column(

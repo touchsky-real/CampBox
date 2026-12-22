@@ -62,8 +62,15 @@ val MaterialTheme.extraColors: CampBoxExtraColors
     @ReadOnlyComposable
     get() = LocalExtraColors.current
 
+/** 根据自定义色相（0°~360°）生成与色相条完全一致的柔和种子色 */
+fun customSeedColor(hue: Float): Color = hslToColor(hue, 0.44f, 0.44f)
+
+/** 解析当前外观对应的种子色（预设取预设种子，自定义取滑块色相） */
+fun seedForTheme(colorTheme: ColorTheme, customHue: Float = DEFAULT_CUSTOM_HUE): Color =
+    if (colorTheme == ColorTheme.CUSTOM) customSeedColor(customHue) else colorTheme.seed
+
 /**
- * 统一色板生成器：所有主题共享同一套极简白卡 + 细边框 + 柔和主题强调的明暗规则，
+ * 统一色板生成器：所有主题（含自定义色相）共享同一套极简白卡 + 细边框 + 柔和主题强调的明暗规则，
  * 并自动校验主色与容器文字的 WCAG 对比度，保证任意种子色在深浅模式下观感一致。
  */
 fun generateColorScheme(seed: Color, darkTheme: Boolean): ColorScheme {
@@ -135,12 +142,15 @@ fun generateColorScheme(seed: Color, darkTheme: Boolean): ColorScheme {
     }
 }
 
-fun colorSchemeForTheme(colorTheme: ColorTheme, darkTheme: Boolean): ColorScheme =
-    generateColorScheme(colorTheme.seed, darkTheme)
+fun colorSchemeForTheme(
+    colorTheme: ColorTheme,
+    darkTheme: Boolean,
+    customHue: Float = DEFAULT_CUSTOM_HUE,
+): ColorScheme = generateColorScheme(seedForTheme(colorTheme, customHue), darkTheme)
 
 @Composable
 private fun animatedColorScheme(target: ColorScheme): ColorScheme {
-    val spec = tween<Color>(durationMillis = 220)
+    val spec = tween<Color>(durationMillis = 150)
     val primary by animateColorAsState(target.primary, spec, label = "primary")
     val onPrimary by animateColorAsState(target.onPrimary, spec, label = "onPrimary")
     val primaryContainer by animateColorAsState(target.primaryContainer, spec, label = "primaryContainer")
@@ -179,9 +189,12 @@ private fun animatedColorScheme(target: ColorScheme): ColorScheme {
 fun DeviceControlTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     colorTheme: ColorTheme = ColorTheme.GREEN,
+    customHue: Float = DEFAULT_CUSTOM_HUE,
     content: @Composable () -> Unit,
 ) {
-    val targetScheme = remember(colorTheme, darkTheme) { colorSchemeForTheme(colorTheme, darkTheme) }
+    val targetScheme = remember(colorTheme, customHue, darkTheme) {
+        colorSchemeForTheme(colorTheme, darkTheme, customHue)
+    }
     val colorScheme = animatedColorScheme(targetScheme)
     val extraColors = if (darkTheme) DarkExtraColors else LightExtraColors
     CompositionLocalProvider(LocalExtraColors provides extraColors) {

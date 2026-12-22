@@ -45,6 +45,42 @@ class ThemePaletteTest {
     }
 
     @Test
+    fun `自定义色相滑块全色域在浅色和深色模式下均满足WCAG可读对比度`() {
+        for (hueDeg in 0 until 360 step 15) {
+            val hue = hueDeg.toFloat()
+            val light = colorSchemeForTheme(ColorTheme.CUSTOM, darkTheme = false, customHue = hue)
+            assertEquals(Color.White, light.surface, "hue=$hueDeg 浅色卡片应统一为纯白")
+            assertEquals(Color.White, light.onPrimary, "hue=$hueDeg 浅色主按钮文字应统一为白色")
+            assertTrue(
+                contrastRatio(light.primary, light.onPrimary) >= 4.5f,
+                "hue=$hueDeg 浅色 primary/onPrimary 对比度不足",
+            )
+            assertTrue(
+                contrastRatio(light.primaryContainer, light.onPrimaryContainer) >= 4.5f,
+                "hue=$hueDeg 浅色 primaryContainer/onPrimaryContainer 对比度不足",
+            )
+            assertTrue(
+                contrastRatio(light.surface, light.onSurface) >= 7.0f,
+                "hue=$hueDeg 浅色 surface/onSurface 对比度不足",
+            )
+
+            val dark = colorSchemeForTheme(ColorTheme.CUSTOM, darkTheme = true, customHue = hue)
+            assertTrue(
+                contrastRatio(dark.primary, dark.onPrimary) >= 4.5f,
+                "hue=$hueDeg 深色 primary/onPrimary 对比度不足",
+            )
+            assertTrue(
+                contrastRatio(dark.primaryContainer, dark.onPrimaryContainer) >= 4.5f,
+                "hue=$hueDeg 深色 primaryContainer/onPrimaryContainer 对比度不足",
+            )
+            assertTrue(
+                contrastRatio(dark.surface, dark.onSurface) >= 7.0f,
+                "hue=$hueDeg 深色 surface/onSurface 对比度不足",
+            )
+        }
+    }
+
+    @Test
     fun `friendlyErrorMessage不会误吞包含500或502的普通业务提示`() {
         assertEquals("502宿舍饮水机离线", friendlyErrorMessage("502宿舍饮水机离线"))
         assertEquals("订单 2026500123 未完成", friendlyErrorMessage("订单 2026500123 未完成"))

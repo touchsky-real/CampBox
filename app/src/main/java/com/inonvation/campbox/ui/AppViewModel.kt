@@ -52,6 +52,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+data class ThemeAppearance(
+    val mode: ThemeMode,
+    val colorTheme: ColorTheme,
+    val customHue: Float,
+)
+
 sealed class UiEvent {
     data object OpenCampusPortal : UiEvent()
     data object RequestWaterLocation : UiEvent()
@@ -76,23 +82,34 @@ class AppViewModel(
     private var devicesLoadAttempted = false
 
     // ── State ──
+    private val initialColorTheme = themePreferences?.getColorTheme() ?: ColorTheme.GREEN
+    private val initialCustomHue = if (initialColorTheme == ColorTheme.CUSTOM) {
+        themePreferences?.getCustomHue() ?: com.inonvation.campbox.ui.theme.DEFAULT_CUSTOM_HUE
+    } else {
+        com.inonvation.campbox.ui.theme.rgbToHsl(initialColorTheme.seed)[0]
+    }
     private val _state = MutableStateFlow(
         AppUiState(
             hasToken = repository.localToken() != null,
             phone = repository.readPhone() ?: "",
             orderHistory = repository.orderHistory(),
             themeMode = themePreferences?.getThemeMode() ?: ThemeMode.SYSTEM,
-            colorTheme = themePreferences?.getColorTheme() ?: ColorTheme.GREEN,
+            colorTheme = initialColorTheme,
+            customThemeHue = initialCustomHue,
             appVersion = appVersion,
         ),
     )
     val state: StateFlow<AppUiState> = _state
 
-    /** 顶层主题只取外观两项，单独成流，避免高频状态变化引发整页重组 */
-    val appearance: StateFlow<Pair<ThemeMode, ColorTheme>> = state
-        .map { it.themeMode to it.colorTheme }
+    /** 顶层主题只取外观三项，单独成流，避免高频状态变化引发整页重组 */
+    val appearance: StateFlow<ThemeAppearance> = state
+        .map { ThemeAppearance(it.themeMode, it.colorTheme, it.customThemeHue) }
         .distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, _state.value.let { it.themeMode to it.colorTheme })
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            _state.value.let { ThemeAppearance(it.themeMode, it.colorTheme, it.customThemeHue) },
+        )
 
     // 公开 quickLinkStore 供快捷方式图标使用
     fun getQuickLinkStore(): QuickLinkStore? = quickLinkStore
@@ -869,7 +886,20 @@ class AppViewModel(
     }
     fun updateColorTheme(theme: ColorTheme) {
         themePreferences?.setColorTheme(theme)
-        _state.update { it.copy(colorTheme = theme) }
+        val syncedHue = if (theme == ColorTheme.CUSTOM) {
+            state.value.customThemeHue
+        } else {
+            com.inonvation.campbox.ui.theme.rgbToHsl(theme.seed)[0]
+        }
+        _state.update { it.copy(colorTheme = theme, customThemeHue = syncedHue) }
+    }
+    fun updateCustomThemeHue(hue: Float, persist: Boolean = true) {
+        val clamped = hue.coerceIn(0f, 360f)
+        if (persist) {
+            themePreferences?.setColorTheme(ColorTheme.CUSTOM)
+            themePreferences?.setCustomHue(clamped)
+        }
+        _state.update { it.copy(colorTheme = ColorTheme.CUSTOM, customThemeHue = clamped) }
     }
     fun toggleHaptic() {
         val v = !state.value.hapticEnabled
